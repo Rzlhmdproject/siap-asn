@@ -110,3 +110,25 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (ok && typeof render === "function") render();
   }
 });
+window.addEventListener("DOMContentLoaded", async () => {
+  if (!isCloudReady()) return;
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user) {
+    const email = session.user.email.toLowerCase();
+    const gName = session.user.user_metadata?.full_name || email.split("@")[0];
+    S.logged = 1;
+    S.isAdmin = 0;
+    let rec = (S.users || []).find((x) => x.email.toLowerCase() === email);
+    if (!rec) {
+      rec = { id: session.user.id, name: gName, email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
+      S.users.push(rec);
+    }
+    if (!S.u || S.u.email.toLowerCase() !== email) {
+      S.u = { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
+    }
+    applyUserProgress(email);
+    tab = S.u.pos ? "home" : "onb";
+  }
+  await syncFromSupabase();
+  if (typeof render === "function") render();
+});
