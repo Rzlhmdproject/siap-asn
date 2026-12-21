@@ -111,6 +111,7 @@ try {
   console.warn("Gagal membaca localStorage:", err);
 }
 
+let _syncTimer = null;
 const saveState = () => {
   try {
     syncActiveUserToDirectory();
@@ -120,6 +121,12 @@ const saveState = () => {
       localStorage.setItem(userStorageKey(S.u.email), JSON.stringify(prog));
     }
     localStorage.setItem("sa7", JSON.stringify(S));
+
+    // Otomatis simpan progres ke Supabase (jeda 1.5 detik)
+    if (typeof pushUserToSupabase === "function" && S.u && S.u.email && !S.isAdmin) {
+      clearTimeout(_syncTimer);
+      _syncTimer = setTimeout(() => pushUserToSupabase(), 1500);
+    }
   } catch (err) {}
 };
 
