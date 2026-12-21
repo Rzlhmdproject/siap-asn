@@ -892,7 +892,7 @@ function saveOnboarding() {
   }
   tab = "home";
   editMode = false;
-  toast(editMode ? "Profil diperbarui!" : "Profil lengkap! Selamat belajar.");
+  toast("Profil diperbarui!");
   jingle([523, 659, 784]);
   render();
 }
@@ -1068,7 +1068,7 @@ const STAGES = {
     { id: "s4", t: "Boss CAT SKD", d: "Simulasi hingga 110 soal (30 TWK, 35 TIU, 45 TKP) berskala 550. Lulus bila semua ambang batas terpenuhi.", boss: "SKD" }
   ],
   SKB: [
-    { id: "b1", t: "Regulasi ASN", d: "UU 20/2023, PP 49/2018, PP 94/2021, BerAKHLAK.", cat: "SKB" },
+    { id: "b1", t: "Regulasi & Teknis", d: "Materi SKB dinamis menyesuaikan jabatan yang kamu daftarkan + regulasi dasar ASN.", cat: "SKB" },
     { id: "b2", t: "Boss CAT SKB", d: "Simulasi CAT SKB berskala 500 (estimasi latihan). Lulus bila skor ≥ 60%.", boss: "SKB" }
   ]
 };
@@ -1110,7 +1110,7 @@ function renderMisi() {
     <div class="row sb" style="margin-bottom:6px">
       <div>
         <h1>Road Map Misi</h1>
-        <p class="mu">${track === "SKD" ? "Taklukkan 3 subtes menuju Boss CAT SKD." : "Pahami regulasi ASN menuju Boss CAT SKB."}</p>
+        <p class="mu">${track === "SKD" ? "Taklukkan 3 subtes menuju Boss CAT SKD." : "Pahami regulasi & teknis jabatan menuju Boss CAT SKB."}</p>
       </div>
       <div class="row">
         ${["SKD", "SKB"].map((k) => `<button class="chp ${track === k ? "on" : ""}" onclick="track='${k}';renderMisi()">${k}</button>`).join("")}
@@ -1181,12 +1181,23 @@ function openStage(id) {
 }
 
 /* =====================================================================
-9. ARENA KUIS (MODE SOLO BERSIH — TANPA BOT)
+9. ARENA KUIS (FILTER DINAMIS target_pos UNTUK SKB)
    ===================================================================== */
 function getArenaPool(tp = topic) {
   const allQ = getAllQuestions();
   if (tp === "ALL") return allQ.filter((q) => q.c !== "SKB");
   if (tp === "WR") return allQ.filter((q) => S.wr.includes(q.id));
+  if (tp === "SKB") {
+    const userPos = String(S.u?.pos || "").trim().toLowerCase();
+    const skbAll = allQ.filter((q) => q.c === "SKB");
+    if (!userPos) return skbAll;
+    const matched = skbAll.filter((q) => {
+      const t = String(q.target_pos || "UMUM").trim().toLowerCase();
+      return t !== "umum" && (userPos.includes(t) || t.includes(userPos));
+    });
+    const umum = skbAll.filter((q) => String(q.target_pos || "UMUM").toLowerCase() === "umum");
+    return matched.length ? [...matched, ...umum] : skbAll;
+  }
   return allQ.filter((q) => q.c === tp);
 }
 
@@ -1211,7 +1222,7 @@ function renderArena() {
     </div>
     <div class="card">
       <h2>Simulasi CAT SKB</h2>
-      <p class="mu" style="margin-bottom:10px">Hingga 100 soal regulasi ASN, 90 menit, skala estimasi 500.</p>
+      <p class="mu" style="margin-bottom:10px">Otomatis memprioritaskan materi sesuai jabatan <b>${S.u?.pos || "Umum ASN"}</b>, 90 menit, skala estimasi 500.</p>
       <button class="btn s w" onclick="startCat('SKB')">Mulai Simulasi SKB</button>
     </div>`;
 }
@@ -1438,7 +1449,7 @@ function finishArena() {
 }
 
 /* =====================================================================
-10. SIMULASI CAT SKD & SKB
+10. SIMULASI CAT SKD & SKB (FILTER DINAMIS target_pos)
    ===================================================================== */
 const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
@@ -1449,7 +1460,19 @@ function startCat(kind, stg = null) {
   };
   const qs = kind === "SKD"
     ? [...byCat("TWK", 30), ...byCat("TIU", 35), ...byCat("TKP", 45)]
-    : byCat("SKB", 100);
+    : (() => {
+        const userPos = String(S.u?.pos || "").trim().toLowerCase();
+        const skbAll = getAllQuestions().filter((q) => q.c === "SKB");
+        const matched = userPos
+          ? skbAll.filter((q) => {
+              const t = String(q.target_pos || "UMUM").trim().toLowerCase();
+              return t !== "umum" && (userPos.includes(t) || t.includes(userPos));
+            })
+          : [];
+        const umum = skbAll.filter((q) => String(q.target_pos || "UMUM").toLowerCase() === "umum");
+        const combined = [...shuffle(matched), ...shuffle(umum)];
+        return combined.slice(0, Math.min(100, combined.length));
+      })();
   C = {
     k: kind,
     stg,
