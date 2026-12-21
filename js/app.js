@@ -594,23 +594,22 @@ function openForgotModal() {
     <button class="btn w" onclick="closeModal()">Mengerti</button>`);
 }
 
-function doGoogleDemo() {
-  authErr = "";
-  S.isAdmin = 0;
-  const email = "google.user@gmail.com";
-  let rec = (S.users || []).find((x) => x.email === email);
-  if (!rec) {
-    rec = { id: "u" + Date.now(), name: "Pengguna Google", email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
-    if (!S.users) S.users = [];
-    S.users.push(rec);
+async function doGoogleDemo() {
+  if (typeof isCloudReady === "function" && isCloudReady()) {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) {
+      authErr = "Gagal login Google: " + error.message;
+      renderLogin();
+    }
+    return;
   }
-  S.logged = 1;
-  S.u = S.u && S.u.email === email ? S.u : { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
-  applyUserProgress(email);
-  tab = rec.pos ? (rec.status === "approved" ? "home" : "pending") : "onb";
-  toast("Masuk dengan Google");
-  render();
+  toast("Supabase belum siap.");
 }
+
+async function doEmailLogin() {
 
 async function doGoogleDemo() {
   if (typeof isCloudReady === "function" && isCloudReady()) {
