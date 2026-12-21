@@ -1,23 +1,25 @@
 /* =====================================================================
-   INTEGRASI SUPABASE (SINKRONISASI CLOUD)
+   INTEGRASI SUPABASE (SINKRONISASI CLOUD & GOOGLE OAUTH)
    ===================================================================== */
 const SUPABASE_URL = "https://ufzocnqbgcsjtrhfkdqx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pENsY7yW6vsfchR6KVXWag_WPMVCvmg";
 
-const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("GANTI_"))
+const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.includes("GANTI_"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
 const isCloudReady = () => Boolean(sb);
 
-// Tarik konfigurasi global, bank soal kustom, dan daftar user dari Supabase
+// Tarik konfigurasi global, bank soal kustom, dan daftar user (beserta pass_hash)
 async function syncFromSupabase() {
   if (!isCloudReady()) return false;
   try {
     const [cfgRes, qRes, uRes] = await Promise.all([
       sb.from("app_config").select("*").eq("id", 1).maybeSingle(),
       sb.from("questions").select("*").order("id", { ascending: true }),
-      sb.from("users").select("id,email,name,pos,ins,skin,status,xp,coin,streak,target,exam_date,created_at").order("created_at", { ascending: false })
+      sb.from("users")
+        .select("id,email,name,pass_hash,pos,ins,skin,status,xp,coin,streak,target,exam_date,created_at")
+        .order("created_at", { ascending: false })
     ]);
 
     if (cfgRes.data) {
@@ -36,9 +38,17 @@ async function syncFromSupabase() {
 
     if (Array.isArray(uRes.data)) {
       S.users = uRes.data.map((u) => ({
-        id: u.id, name: u.name, email: u.email, pos: u.pos || "",
-        ins: u.ins || "", skin: u.skin || 0, status: u.status || "pending",
-        xp: u.xp || 0, coin: u.coin ?? 80, streak: u.streak || 0
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        pass: u.pass_hash || "",
+        pos: u.pos || "",
+        ins: u.ins || "",
+        skin: u.skin || 0,
+        status: u.status || "pending",
+        xp: u.xp || 0,
+        coin: u.coin ?? 80,
+        streak: u.streak || 0
       }));
     }
 
@@ -50,12 +60,14 @@ async function syncFromSupabase() {
   }
 }
 
-// Simpan progres user aktif ke Supabase
+// Simpan progres, pass_hash, dan status user aktif ke Supabase
 async function pushUserToSupabase() {
   if (!isCloudReady() || !S.u || !S.u.email || S.isAdmin) return;
   try {
-    await sb.from("users").upsert({
-      email: S.u.email.toLowerCase(),
+    const email = S.u.email.toLowerCase();
+    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email);
+    const payload = {
+      email,
       name: S.u.name,
       pos: S.u.pos || "",
       ins: S.u.ins || "",
@@ -66,7 +78,11 @@ async function pushUserToSupabase() {
       target: S.u.target || 410,
       exam_date: S.u.exam || null,
       progress: typeof extractProgress === "function" ? extractProgress(S) : {}
-    }, { onConflict: "email" });
+    };
+    if (rec?.pass) payload.pass_hash = rec.pass;
+    if (rec?.status) payload.status = rec.status;
+
+    await sb.from("users").upsert(payload, { onConflict: "email" });
   } catch (err) {
     console.warn("Gagal push progres ke Supabase:", err);
   }
@@ -103,31 +119,27 @@ async function pushQuestionToSupabase(qObj) {
   }
 }
 
-// Otomatis tarik data terbaru saat aplikasi pertama kali dibuka
-window.addEventListener("DOMContentLoaded", async () => {
-  if (isCloudReady()) {
-    const ok = await syncFromSupabase();
-    if (ok && typeof render === "function") render();
-  }
-});
+// Otomatis tarik data & cek sesi Google OAuth saat halaman dibuka
 window.addEventListener("DOMContentLoaded", async () => {
   if (!isCloudReady()) return;
-  const { data: { session } } = await sb.auth.getSession();
-  if (session && session.user) {
-    const email = session.user.email.toLowerCase();
-    const gName = session.user.user_metadata?.full_name || email.split("@")[0];
-    S.logged = 1;
-    S.isAdmin = 0;
-    let rec = (S.users || []).find((x) => x.email.toLowerCase() === email);
-    if (!rec) {
-      rec = { id: session.user.id, name: gName, email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
-      S.users.push(rec);
+  if (!S.isAdmin) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) {
+      const email = session.user.email.toLowerCase();
+      const gName = session.user.user_metadata?.full_name || email.split("@")[0];
+      S.logged = 1;
+      S.isAdmin = 0;
+      let rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email);
+      if (!rec) {
+        rec = { id: session.user.id, name: gName, email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
+        S.users.push(rec);
+      }
+      if (!S.u || S.u.email.toLowerCase() !== email) {
+        S.u = { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
+      }
+      if (typeof applyUserProgress === "function") applyUserProgress(email);
+      tab = S.u.pos ? "home" : "onb";
     }
-    if (!S.u || S.u.email.toLowerCase() !== email) {
-      S.u = { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
-    }
-    applyUserProgress(email);
-    tab = S.u.pos ? "home" : "onb";
   }
   await syncFromSupabase();
   if (typeof render === "function") render();
