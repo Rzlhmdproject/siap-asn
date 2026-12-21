@@ -1,154 +1,263 @@
 /* =====================================================================
-   INTEGRASI SUPABASE (SINKRONISASI CLOUD & GOOGLE OAUTH)
+   SUPABASE SYNC — SIAP ASN (Cloud Database, Auth & Dynamic Position Filter)
    ===================================================================== */
-const SUPABASE_URL = "https://ufzocnqbgcsjtrhfkdqx.supabase.co";
+const SUPABASE_URL = "https://GANTI_DENGAN_PROJECT_URL.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pENsY7yW6vsfchR6KVXWag_WPMVCvmg";
 
-const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.includes("GANTI_"))
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const sb =
+  window.supabase &&
+  SUPABASE_URL.startsWith("https://") &&
+  !SUPABASE_URL.includes("GANTI_DENGAN")
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
 
-const isCloudReady = () => Boolean(sb);
+const isCloudReady = () => !!sb;
 
-// Tarik konfigurasi global, bank soal kustom, dan daftar user
-async function syncFromSupabase() {
-  if (!isCloudReady()) return false;
-  try {
-    const [cfgRes, qRes, uRes] = await Promise.all([
-      sb.from("app_config").select("*").eq("id", 1).maybeSingle(),
-      sb.from("questions").select("*").order("id", { ascending: true }),
-      sb.from("users")
-        .select("id,email,name,pass_hash,pos,ins,skin,status,xp,coin,streak,target,exam_date,created_at")
-        .order("created_at", { ascending: false })
-    ]);
-
-    if (cfgRes.data) {
-      S.cfg.maxUsers = cfgRes.data.max_users ?? S.cfg.maxUsers;
-      S.cfg.announcement = cfgRes.data.announcement ?? "";
-      S.cfg.defaultExam = cfgRes.data.default_exam ?? "";
-    }
-
-    if (Array.isArray(qRes.data) && qRes.data.length) {
-      S.customQ = qRes.data.map((r) => ({
-        id: r.id, c: r.c, s: r.s, q: r.q, o: r.o,
-        ...(r.c === "TKP" ? { k: r.k } : { a: r.a }),
-        w: r.w || ""
-      }));
-    }
-
-    if (Array.isArray(uRes.data)) {
-      S.users = uRes.data.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        pass: u.pass_hash || "",
-        pos: u.pos || "",
-        ins: u.ins || "",
-        skin: u.skin || 0,
-        status: u.status || "approved",
-        xp: u.xp || 0,
-        coin: u.coin ?? 80,
-        streak: u.streak || 0
-      }));
-    }
-
-    if (typeof saveState === "function") saveState();
-    return true;
-  } catch (err) {
-    console.warn("Gagal sinkronisasi Supabase:", err);
-    return false;
-  }
-}
-
-// Simpan progres, pass_hash, dan status user aktif ke Supabase
+/* ---------------------------------------------------------------------
+   1. SINKRONISASI DATA USER AKTIF → SUPABASE
+   --------------------------------------------------------------------- */
 async function pushUserToSupabase() {
   if (!isCloudReady() || !S.u || !S.u.email || S.isAdmin) return;
   try {
     const email = S.u.email.toLowerCase();
-    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email);
+    const rec = (S.users || []).find(
+      (x) => x.email && x.email.toLowerCase() === email
+    );
+
     const payload = {
       email,
-      name: S.u.name,
+      name: S.u.name || "",
       pos: S.u.pos || "",
       ins: S.u.ins || "",
-      skin: S.u.skin || 0,
-      xp: S.xp || 0,
-      coin: S.coin ?? 80,
-      streak: S.sk?.n || 0,
-      target: S.u.target || 410,
-      exam_date: S.u.exam || null,
-      progress: typeof extractProgress === "function" ? extractProgress(S) : {}
-    };
-    if (rec?.pass) payload.pass_hash = rec.pass;
-    payload.status = rec?.status || "approved";
-
-    await sb.from("users").upsert(payload, { onConflict: "email" });
-  } catch (err) {
-    console.warn("Gagal push progres ke Supabase:", err);
-  }
-}
-
-// Simpan pengaturan global dari Admin ke Supabase
-async function pushConfigToSupabase() {
-  if (!isCloudReady()) return;
-  try {
-    await sb.from("app_config").upsert({
-      id: 1,
-      max_users: S.cfg.maxUsers || 100,
-      announcement: S.cfg.announcement || "",
-      default_exam: S.cfg.defaultExam || null,
+      exam: S.u.exam || "",
+      target: Number(S.u.target) || 410,
+      skin: Number(S.u.skin) || 0,
+      gender: S.u.gender || "m",
+      xp: Number(S.xp) || 0,
+      coin: Number(S.coin) || 80,
+      streak: Number(S.sk?.n) || 0,
+      status: rec?.status || "approved",
+      progress: extractProgress(S),
       updated_at: new Date().toISOString()
-    });
+    };
+
+    const { error } = await sb
+      .from("users")
+      .upsert(payload, { onConflict: "email" });
+
+    if (error) console.warn("Supabase pushUser gagal:", error.message);
   } catch (err) {
-    console.warn("Gagal simpan config ke Supabase:", err);
+    console.warn("Supabase pushUser error:", err);
   }
 }
 
-// Simpan soal baru dari Admin ke Supabase
-async function pushQuestionToSupabase(qObj) {
+/* ---------------------------------------------------------------------
+   2. TARIK DATA USER, BANK SOAL (DENGAN target_pos) & PENGATURAN
+   --------------------------------------------------------------------- */
+async function pullFromSupabase() {
   if (!isCloudReady()) return;
   try {
-    await sb.from("questions").upsert({
-      id: qObj.id, c: qObj.c, s: qObj.s, q: qObj.q, o: qObj.o,
-      a: qObj.c === "TKP" ? null : qObj.a,
+    const [uRes, qRes, cRes] = await Promise.all([
+      sb.from("users").select("*").order("xp", { ascending: false }),
+      sb.from("questions").select("*"),
+      sb.from("config").select("*").eq("id", 1).maybeSingle()
+    ]);
+
+    // 2a. Daftar User Real (Liga & Admin)
+    if (Array.isArray(uRes.data)) {
+      S.users = uRes.data.map((r) => ({
+        id: r.id || "u_" + r.email,
+        name: r.name || "",
+        email: (r.email || "").toLowerCase(),
+        pass: r.pass || "",
+        pos: r.pos || "",
+        ins: r.ins || "",
+        skin: Number(r.skin) || 0,
+        gender: r.gender || "m",
+        status: r.status || "approved",
+        xp: Number(r.xp) || 0,
+        coin: r.coin !== undefined ? Number(r.coin) : 80,
+        streak: Number(r.streak) || 0
+      }));
+
+      // Sinkronkan progres user yang sedang login jika ada di cloud
+      if (S.u && S.u.email && !S.isAdmin) {
+        const me = uRes.data.find(
+          (r) => (r.email || "").toLowerCase() === S.u.email.toLowerCase()
+        );
+        if (me) {
+          S.u.name = me.name || S.u.name;
+          S.u.pos = me.pos || S.u.pos;
+          S.u.ins = me.ins || S.u.ins;
+          S.u.skin = me.skin !== undefined ? Number(me.skin) : S.u.skin;
+          S.u.gender = me.gender || S.u.gender || "m";
+          if (me.progress && typeof me.progress === "object") {
+            const prog = extractProgress(me.progress);
+            if ((Number(me.xp) || 0) >= (S.xp || 0)) {
+              PROGRESS_KEYS.forEach((k) => {
+                S[k] = prog[k];
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 2b. Bank Soal (mendukung filter target_pos dinamis untuk SKB)
+    if (Array.isArray(qRes.data) && qRes.data.length) {
+      S.customQ = qRes.data.map((r) => ({
+        id: r.id,
+        c: r.c,
+        s: r.s || "",
+        q: r.q || "",
+        o: Array.isArray(r.o) ? r.o : [],
+        target_pos: r.target_pos || "UMUM",
+        ...(r.c === "TKP" ? { k: r.k } : { a: Number(r.a) }),
+        w: r.w || ""
+      }));
+    }
+
+    // 2c. Pengaturan Global Admin
+    if (cRes.data) {
+      S.cfg = {
+        ...S.cfg,
+        maxUsers: Number(cRes.data.max_users) || S.cfg.maxUsers,
+        announcement: cRes.data.announcement || "",
+        defaultExam: cRes.data.default_exam || "",
+        rewardXp: Number(cRes.data.reward_xp) || S.cfg.rewardXp,
+        rewardCoin: Number(cRes.data.reward_coin) || S.cfg.rewardCoin
+      };
+    }
+
+    saveState();
+    if (typeof render === "function") render();
+  } catch (err) {
+    console.warn("Supabase pullFromSupabase error:", err);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   3. SIMPAN / HAPUS SOAL KE SUPABASE (ADMIN PANEL)
+   --------------------------------------------------------------------- */
+async function pushQuestionToSupabase(qObj) {
+  if (!isCloudReady() || !qObj) return;
+  try {
+    const payload = {
+      id: qObj.id || "q_" + Date.now(),
+      c: qObj.c,
+      s: qObj.s || "",
+      q: qObj.q || "",
+      o: qObj.o || [],
+      target_pos: qObj.target_pos || "UMUM",
+      a: qObj.c === "TKP" ? null : Number(qObj.a),
       k: qObj.c === "TKP" ? qObj.k : null,
       w: qObj.w || ""
-    });
+    };
+
+    const { error } = await sb
+      .from("questions")
+      .upsert(payload, { onConflict: "id" });
+
+    if (error) console.warn("Supabase pushQuestion gagal:", error.message);
   } catch (err) {
-    console.warn("Gagal simpan soal ke Supabase:", err);
+    console.warn("Supabase pushQuestion error:", err);
   }
 }
 
-// Otomatis tarik data & cek sesi Google OAuth saat halaman dibuka
-window.addEventListener("DOMContentLoaded", async () => {
+async function deleteQuestionFromSupabase(qId) {
+  if (!isCloudReady() || !qId) return;
+  try {
+    const { error } = await sb.from("questions").delete().eq("id", qId);
+    if (error) console.warn("Supabase deleteQuestion gagal:", error.message);
+  } catch (err) {
+    console.warn("Supabase deleteQuestion error:", err);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   4. UPDATE STATUS USER & PENGATURAN ADMIN
+   --------------------------------------------------------------------- */
+async function updateUserStatusInSupabase(email, status) {
+  if (!isCloudReady() || !email) return;
+  try {
+    const { error } = await sb
+      .from("users")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("email", email.toLowerCase());
+    if (error) console.warn("Supabase updateUserStatus gagal:", error.message);
+  } catch (err) {
+    console.warn("Supabase updateUserStatus error:", err);
+  }
+}
+
+async function pushConfigToSupabase(cfg) {
+  if (!isCloudReady() || !cfg) return;
+  try {
+    const { error } = await sb.from("config").upsert(
+      {
+        id: 1,
+        max_users: Number(cfg.maxUsers) || 100,
+        announcement: cfg.announcement || "",
+        default_exam: cfg.defaultExam || "",
+        reward_xp: Number(cfg.rewardXp) || 30,
+        reward_coin: Number(cfg.rewardCoin) || 20,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: "id" }
+    );
+    if (error) console.warn("Supabase pushConfig gagal:", error.message);
+  } catch (err) {
+    console.warn("Supabase pushConfig error:", err);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   5. INISIALISASI SESI GOOGLE OAUTH & REALTIME LOAD
+   --------------------------------------------------------------------- */
+async function initSupabaseSession() {
   if (!isCloudReady()) return;
-  if (!S.isAdmin) {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session && session.user) {
-      const email = session.user.email.toLowerCase();
-      const gName = session.user.user_metadata?.full_name || email.split("@")[0];
+
+  try {
+    const { data } = await sb.auth.getSession();
+    const sessionUser = data?.session?.user;
+
+    if (sessionUser && sessionUser.email) {
+      const email = sessionUser.email.toLowerCase();
+      const metaName =
+        sessionUser.user_metadata?.full_name ||
+        sessionUser.user_metadata?.name ||
+        email.split("@")[0];
+
       S.logged = 1;
       S.isAdmin = 0;
-      let rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email);
-      if (!rec) {
-        rec = { id: session.user.id, name: gName, email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
-        S.users.push(rec);
-      }
+
       if (!S.u || S.u.email.toLowerCase() !== email) {
-        S.u = { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
+        const rec = (S.users || []).find(
+          (x) => x.email && x.email.toLowerCase() === email
+        );
+        S.u = {
+          name: rec?.name || metaName,
+          email,
+          pos: rec?.pos || "",
+          ins: rec?.ins || "",
+          exam: S.cfg?.defaultExam || "",
+          target: 410,
+          skin: rec?.skin || 0,
+          gender: rec?.gender || "m"
+        };
+        applyUserProgress(email);
+        tab = rec && rec.pos ? "home" : "onb";
       }
-      if (typeof applyUserProgress === "function") applyUserProgress(email);
-      tab = S.u.pos ? "home" : "onb";
     }
-  }
-  await syncFromSupabase();
 
-  if (S.logged && !S.isAdmin && S.u && S.u.email) {
-    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === S.u.email.toLowerCase());
-    if (rec && rec.status === "approved" && tab === "pending") {
-      tab = S.u.pos ? "home" : "onb";
-    }
+    await pullFromSupabase();
+  } catch (err) {
+    console.warn("Supabase initSupabaseSession error:", err);
   }
+}
 
-  if (typeof render === "function") render();
-});
+if (isCloudReady()) {
+  window.addEventListener("load", () => {
+    initSupabaseSession();
+  });
+}
