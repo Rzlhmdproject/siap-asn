@@ -247,6 +247,9 @@ function adminSetUser(id, status) {
   }
   u.status = status;
   saveState();
+   if (typeof isCloudReady === "function" && isCloudReady()) {
+  sb.from("users").update({ status }).eq("email", u.email.toLowerCase());
+}
   toast(`${u.name} → ${status}`);
   renderAdmin();
 }
@@ -291,6 +294,7 @@ function adminAddQuestion() {
   if (!S.customQ) S.customQ = [];
   S.customQ.push(obj);
   saveState();
+   if (typeof pushQuestionToSupabase === "function") pushQuestionToSupabase(obj);
   toast("Soal baru ditambahkan ke bank soal!");
   renderAdmin();
 }
@@ -315,6 +319,7 @@ function saveAdminConfig() {
   S.cfg.maxUsers = Math.max(1, Number($("cfg-max").value) || 10);
   S.cfg.defaultExam = $("cfg-date").value;
   saveState();
+   if (typeof pushConfigToSupabase === "function") pushConfigToSupabase();
   toast("Pengaturan website disimpan.");
   renderAdmin();
 }
