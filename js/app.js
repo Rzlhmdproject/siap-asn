@@ -29,7 +29,7 @@ const DEFAULT_STATE = {
   isAdmin: 0,
   users: [],
   customQ: [],
-  cfg: { maxUsers: 10, announcement: "", defaultExam: "", rewardXp: 30, rewardCoin: 20 }
+  cfg: { maxUsers: 100, announcement: "", defaultExam: "", rewardXp: 30, rewardCoin: 20 }
 };
 
 const PROGRESS_KEYS = Object.keys(DEFAULT_USER_PROGRESS);
@@ -469,7 +469,7 @@ document.addEventListener("keydown", (ev) => {
 });
 
 /* =====================================================================
-6. LOGIN, PENDAFTARAN & ONBOARDING (HASHING + ISOLASI PER USER)
+6. LOGIN, PENDAFTARAN & ONBOARDING (HASHING + SUPABASE OAUTH)
    ===================================================================== */
 let authMode = "in";
 let authErr = "";
@@ -491,9 +491,6 @@ function setAuthMode(mode) {
 }
 
 function renderLogin() {
-  const approvedCnt = (S.users || []).filter((x) => x.status === "approved").length;
-  const maxU = (S.cfg && S.cfg.maxUsers) || 10;
-
   const googleIcon = `<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#2f8a4c" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.5z"/><path fill="#2f8a4c" fill-opacity=".85" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.9v2.7A10 10 0 0 0 12 22z"/><path fill="#2f8a4c" fill-opacity=".7" d="M6.3 13.8a6 6 0 0 1 0-3.6V7.5H2.9a10 10 0 0 0 0 9l3.4-2.7z"/><path fill="#2f8a4c" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 2.9 7.5l3.4 2.7C7.1 7.8 9.4 6 12 6z"/></svg>`;
 
   const formIn = `
@@ -551,8 +548,7 @@ function renderLogin() {
           <input class="in" id="rp2" type="password" placeholder="Sama persis" style="margin-bottom:0" />
         </div>
       </div>
-      <button type="submit" class="btn w" style="margin-top:4px">Ajukan Pendaftaran →</button>
-      <p class="mu" style="text-align:center;margin-top:8px;font-size:11.5px">Slot tersedia: <b>${Math.max(0, maxU - approvedCnt)}</b> dari ${maxU} · Perlu persetujuan Admin</p>
+      <button type="submit" class="btn w" style="margin-top:4px">Daftar &amp; Mulai Belajar →</button>
     </form>`;
 
   $("app").innerHTML = `
@@ -590,7 +586,7 @@ function renderLogin() {
 function openForgotModal() {
   openModal(`
     <h2>Lupa Kata Sandi?</h2>
-    <p class="mu" style="margin-bottom:12px">Pada mode demo lokal, silakan hubungi Admin untuk mereset atau hapus data di browser. Pada versi online (Supabase), link reset akan dikirim otomatis ke email terdaftar.</p>
+    <p class="mu" style="margin-bottom:12px">Silakan hubungi Admin Siap ASN untuk mereset kata sandi akunmu.</p>
     <button class="btn w" onclick="closeModal()">Mengerti</button>`);
 }
 
@@ -606,7 +602,7 @@ async function doGoogleDemo() {
     }
     return;
   }
-  toast("Supabase belum siap.");
+  toast("Koneksi server belum siap.");
 }
 
 async function doEmailLogin() {
@@ -652,8 +648,8 @@ async function doEmailLogin() {
     skin: rec.skin || 0
   };
   applyUserProgress(rec.email);
-  tab = rec.status === "approved" ? "home" : "pending";
-  toast(rec.status === "approved" ? `Selamat datang kembali, ${rec.name}!` : "Akun sedang menunggu persetujuan Admin.");
+  tab = rec.status === "rejected" ? "pending" : "home";
+  toast(`Selamat datang kembali, ${rec.name}!`);
   render();
 }
 
@@ -687,7 +683,7 @@ async function doRegister() {
     pos,
     ins,
     skin: regSkin,
-    status: "pending",
+    status: "approved",
     xp: 0,
     coin: 80,
     streak: 0
@@ -697,9 +693,9 @@ async function doRegister() {
   S.isAdmin = 0;
   S.u = { name, email, pos, ins, exam: S.cfg.defaultExam || "", target: 410, skin: regSkin };
   applyUserProgress(email);
-  tab = "pending";
+  tab = "home";
   jingle([523, 659, 784]);
-  toast("Pendaftaran dikirim! Menunggu persetujuan Admin.");
+  toast("Akun berhasil dibuat! Selamat belajar.");
   render();
 }
 
@@ -713,7 +709,7 @@ function targetBreakdown(t) {
 
 function renderOnboarding() {
   const u = S.u || {
-    name: S._pendingName && S._pendingName !== "Pengguna Google" ? S._pendingName : "",
+    name: "",
     pos: "",
     ins: "",
     target: 410,
@@ -724,7 +720,7 @@ function renderOnboarding() {
 
   $("app").innerHTML = `
     <div class="card">
-      <h1>${editMode ? "Ubah Profil" : "Buat Karakter Petualang"}</h1>
+      <h1>${editMode ? "Ubah Profil" : "Lengkapi Profil Peserta"}</h1>
       <p class="mu">Data ini menyesuaikan target skor dan materi SKB-mu.</p>
       <div style="margin:10px auto;display:flex;justify-content:center" id="obav">${avatarHtml(128, "happy", window._selectedSkin, S.eq)}</div>
       <div class="row" style="justify-content:center;margin-bottom:12px">
@@ -754,7 +750,7 @@ function selectSkin(idx) {
 function saveOnboarding() {
   const name = $("on").value.trim();
   if (!name) return toast("Isi nama panggilan dulu");
-  const email = (S.u && S.u.email) || S._pendingEmail || `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@gmail.com`;
+  const email = (S.u && S.u.email) || `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@gmail.com`;
   const pos = $("op").value.trim();
   const ins = $("oi").value.trim();
   S.u = {
@@ -766,34 +762,28 @@ function saveOnboarding() {
     target: +$("ot").value,
     skin: window._selectedSkin || 0
   };
-  if (!editMode) {
-    if (!S.users) S.users = [];
-    const exist = S.users.find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
-    if (!exist) {
-      S.users.unshift({
-        id: "u" + Date.now(),
-        name,
-        email,
-        pos,
-        ins,
-        skin: S.u.skin,
-        status: "pending",
-        xp: 0,
-        coin: 80,
-        streak: 0
-      });
-    } else {
-      exist.name = name; exist.pos = pos; exist.ins = ins; exist.skin = S.u.skin;
-    }
-    tab = exist && exist.status === "approved" ? "home" : "pending";
-    toast(tab === "home" ? "Profil lengkap!" : "Pengajuan dikirim, menunggu persetujuan Admin.");
+  if (!S.users) S.users = [];
+  const exist = S.users.find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
+  if (!exist) {
+    S.users.unshift({
+      id: "u" + Date.now(),
+      name,
+      email,
+      pos,
+      ins,
+      skin: S.u.skin,
+      status: "approved",
+      xp: 0,
+      coin: 80,
+      streak: 0
+    });
   } else {
-    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
-    if (rec) { rec.name = name; rec.pos = pos; rec.ins = ins; rec.skin = S.u.skin; }
-    tab = "home";
-    toast("Profil diperbarui!");
+    exist.name = name; exist.pos = pos; exist.ins = ins; exist.skin = S.u.skin;
+    exist.status = exist.status === "rejected" ? "rejected" : "approved";
   }
+  tab = "home";
   editMode = false;
+  toast(editMode ? "Profil diperbarui!" : "Profil lengkap! Selamat belajar.");
   jingle([523, 659, 784]);
   render();
 }
@@ -828,7 +818,7 @@ function daysLeftText() {
 const DAILY_MISSIONS = [
   { t: "Jawab 10 soal", g: 10, v: () => S.dm.a, r: [30, 20] },
   { t: "Raih streak 5 di Arena", g: 1, v: () => S.dm.s, r: [40, 25] },
-  { t: "Selesaikan 1 game", g: 1, v: () => S.dm.g, r: [30, 20] }
+  { t: "Selesaikan 1 sesi latihan", g: 1, v: () => S.dm.g, r: [30, 20] }
 ];
 
 const WEEKLY_MISSIONS = [
@@ -1082,7 +1072,7 @@ function openStage(id) {
 }
 
 /* =====================================================================
-9. ARENA KUIS (GAYA QUIZIZZ + FIX REPLAY STAGE)
+9. ARENA KUIS (MODE SOLO BERSIH — TANPA BOT)
    ===================================================================== */
 function getArenaPool(tp = topic) {
   const allQ = getAllQuestions();
@@ -1096,8 +1086,8 @@ function renderArena() {
   $("app").innerHTML = `
     <h1 style="margin-bottom:10px">Arena Latihan</h1>
     <div class="card">
-      <h2>Kuis Arena (gaya Quizizz)</h2>
-      <p class="mu" style="margin-bottom:10px">Cepat dan akurat menang. Pembahasan muncul setiap soal.</p>
+      <h2>Kuis Arena Cepat</h2>
+      <p class="mu" style="margin-bottom:10px">Latihan fokus dengan batas waktu dan pembahasan langsung setiap soal.</p>
       <div class="row" style="margin-bottom:12px">
         ${[["ALL", "Campuran"], ["TWK", "TWK"], ["TIU", "TIU"], ["TKP", "TKP"], ["SKB", "SKB"], ["WR", `Remedial (${S.wr.length})`]]
           .map(([k, l]) => `<button class="chp ${topic === k ? "on" : ""}" onclick="topic='${k}';renderArena()">${l}</button>`)
@@ -1131,7 +1121,7 @@ function startArena(tp, stg = null) {
     ok: 0,
     fr: 0,
     rv: [],
-    bots: [["Fajar", 0.8], ["Intan", 0.6], ["Risky", 0.45]].map(([n, sk]) => ({ n, sk, p: 0 })),
+    bots: [],
     dd: 0,
     hid: [],
     done: 0,
@@ -1180,15 +1170,13 @@ function drawArenaQuestion() {
   const q = G.qs[G.i];
   $("app").innerHTML = `
     <div class="row sb">
-      <button class="chp" onclick="if(confirm('Keluar dari game?')){clearInterval(G.tm);go('arena')}">${ic("x", 14)}</button>
+      <button class="chp" onclick="if(confirm('Keluar dari latihan?')){clearInterval(G.tm);go('arena')}">${ic("x", 14)}</button>
       <b>Soal ${G.i + 1}/${G.qs.length}</b>
       <span class="chip">⭐ ${G.pts}</span>
       ${G.st >= 2 ? `<span class="chip f"><span class="fl">${ic("flame", 15, true)}</span> ${G.st} · x${streakMul()}</span>` : ""}
       ${S.opt.timer ? `<span class="chip" id="tx2">20s</span>` : ""}
     </div>
-    <div class="race" style="margin-top:8px">
-      ${arenaRank().map((r, i) => `<span class="${r.me ? "me" : ""}">#${i + 1} ${r.n} ${r.p}</span>`).join("")}
-    </div>
+    ${G.bots.length ? `<div class="race" style="margin-top:8px">${arenaRank().map((r, i) => `<span class="${r.me ? "me" : ""}">#${i + 1} ${r.n} ${r.p}</span>`).join("")}</div>` : ""}
     ${S.opt.timer ? `<div class="tbar"><i id="tb" style="width:100%"></i></div>` : ""}
     <div class="card">
       <span class="tag">${q.c} · ${q.s}</span>
@@ -1257,7 +1245,6 @@ function answerArena(i) {
   G.bst = Math.max(G.bst, G.st);
   if (good) G.ok++;
   G.fr += sc / 5;
-  G.bots.forEach((b) => { if (Math.random() < b.sk) b.p += Math.round(100 + Math.random() * 90); });
 
   recordAnswer(q, sc);
   S.dm.a++;
@@ -1294,18 +1281,16 @@ function answerArena(i) {
 }
 
 function finishArena() {
-  const ranked = arenaRank();
-  const pos = ranked.findIndex((x) => x.me) + 1;
-  const xp = Math.round(G.pts / 5) + 20;
-  const coins = Math.round(G.pts / 40) + (pos === 1 ? 30 : 0);
   const g = G;
   const acc = g.fr / g.qs.length;
+  const xp = Math.round(g.pts / 5) + 20;
+  const coins = Math.round(g.pts / 40) + (acc >= 0.8 ? 30 : 0);
 
   addXP(xp);
   S.coin += coins;
   S.gm++;
   S.dm.g++;
-  if (pos === 1) S.win++;
+  if (acc >= 0.8) S.win++;
 
   let stars = 0;
   if (g.stg) {
@@ -1315,20 +1300,16 @@ function finishArena() {
 
   saveState();
   G = null;
-  if (pos === 1 || stars === 3) confetti();
+  if (acc >= 0.8 || stars === 3) confetti();
   updateShell();
 
-  const podColors = ["#f6b93b", "#b8c4d1", "#d89668"];
   const replayArgs = g.stg ? `'${g.tp}','${g.stg}'` : `'${g.tp}'`;
   $("app").innerHTML = `
     <div class="card pop" style="text-align:center">
-      <div style="display:flex;justify-content:center">${avatarHtml(100, pos <= 2 ? "happy" : "idle")}</div>
-      <h1>${g.stg ? (stars ? "Stage Selesai!" : "Stage Belum Lulus") : pos === 1 ? "Juara 1!" : "Peringkat #" + pos}</h1>
+      <div style="display:flex;justify-content:center">${avatarHtml(100, acc >= 0.6 ? "happy" : "idle")}</div>
+      <h1>${g.stg ? (stars ? "Stage Selesai!" : "Stage Belum Lulus") : "Latihan Selesai!"}</h1>
       ${g.stg ? `<div style="font-size:30px;color:var(--go)">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><p class="mu">${stars ? "" : "Butuh akurasi minimal 60%. Coba lagi!"}</p>` : ""}
-      <p class="mu">Poin ${g.pts} · Tepat ${g.ok}/${g.qs.length} · Streak terbaik ${g.bst}</p>
-      <div class="pod">
-        ${[1, 0, 2].filter((i) => ranked[i]).map((i) => `<div>${ranked[i].me ? "Kamu" : ranked[i].n}<div class="bk" style="height:${[78, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div></div>`).join("")}
-      </div>
+      <p class="mu">Poin ${g.pts} · Tepat ${g.ok}/${g.qs.length} · Akurasi ${Math.round(acc * 100)}% · Streak terbaik ${g.bst}</p>
       <b>+${xp} XP · +${coins} koin</b>
     </div>
     <div class="card">
@@ -1341,7 +1322,7 @@ function finishArena() {
         </div>`).join("")}
     </div>
     <div class="row">
-      <button class="btn" onclick="startArena(${replayArgs})">Main lagi</button>
+      <button class="btn" onclick="startArena(${replayArgs})">Latihan lagi</button>
       <button class="btn s" onclick="go('${g.stg ? "misi" : "home"}')">${g.stg ? "Peta Misi" : "Beranda"}</button>
     </div>`;
   window.scrollTo(0, 0);
@@ -1503,7 +1484,7 @@ function finishCat() {
 }
 
 /* =====================================================================
-11. LIGA (REAL USER TERDAFTAR — TANPA BOT)
+11. LIGA (100% REAL USER TERDAFTAR — TANPA BOT)
    ===================================================================== */
 function renderLiga() {
   const isWeek = ligaMode === "w";
@@ -1582,10 +1563,10 @@ function openLeagueProfile(i) {
 12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PEMANDANGAN)
    ===================================================================== */
 const BADGES = [
-  ["Pemula", "Selesaikan 1 game", () => S.gm, 1],
-  ["Juara", "Juara 1 di Arena", () => S.win, 1],
+  ["Pemula", "Selesaikan 1 latihan", () => S.gm, 1],
+  ["Akurasi Tinggi", "Raih akurasi ≥ 80%", () => S.win, 1],
   ["Streak Api", "Streak 5 beruntun", () => S.bst, 5],
-  ["Konsisten", "Main 10 game", () => S.gm, 10],
+  ["Konsisten", "Selesaikan 10 latihan", () => S.gm, 10],
   ["Peserta CAT", "Selesaikan 3 simulasi", () => S.cat, 3],
   ["Lolos PG", "Penuhi PG di CAT SKD", () => S.hist.filter((h) => h.k === "SKD" && h.pass).length, 1],
   ["Disiplin 7", "Streak harian 7 hari", () => S.sk.n, 7]
@@ -1631,7 +1612,7 @@ function renderProfile() {
     </div>
 
     <div class="g3" style="margin-bottom:12px">
-      ${[[S.gm, "Game"], [S.win, "Juara 1"], [tq[1] ? Math.round((tq[0] / tq[1]) * 100) + "%" : "—", "Akurasi"], [S.sk.n, "Streak hari"], [S.bst, "Streak jawab"], [S.cat, "Simulasi"]]
+      ${[[S.gm, "Latihan"], [S.win, "Skor 80%+"], [tq[1] ? Math.round((tq[0] / tq[1]) * 100) + "%" : "—", "Akurasi"], [S.sk.n, "Streak hari"], [S.bst, "Streak jawab"], [S.cat, "Simulasi"]]
         .map(([a, b]) => `<div class="st"><b>${a}</b><span class="mu">${b}</span></div>`).join("")}
     </div>
 
@@ -1765,7 +1746,7 @@ function resetActiveUserProgress() {
 }
 
 /* =====================================================================
-14. LAYAR TUNGGU PERSETUJUAN USER
+14. LAYAR STATUS AKUN (JIKA DITOLAK ADMIN)
    ===================================================================== */
 function renderPending() {
   const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === (S.u?.email || "").toLowerCase()) || { status: "pending" };
@@ -1774,11 +1755,11 @@ function renderPending() {
     <div class="card pop" style="max-width:440px;margin:28px auto;text-align:center">
       <div style="display:flex;justify-content:center">${avatarHtml(120, isRejected ? "sad" : "idle")}</div>
       <span class="${isRejected ? "badge-bad" : "badge-warn"}">${isRejected ? "Ditolak" : "Menunggu Persetujuan"}</span>
-      <h1 style="margin:10px 0 6px">${isRejected ? "Pendaftaran Ditolak" : "Akun Menunggu Admin"}</h1>
+      <h1 style="margin:10px 0 6px">${isRejected ? "Akses Akun Ditolak" : "Akun Menunggu Admin"}</h1>
       <p class="mu" style="margin-bottom:14px">
         ${isRejected
-          ? "Pengajuan akses akun ini belum disetujui Admin. Silakan hubungi Admin bila ada kekeliruan."
-          : `Data <b>${S.u?.name || ""}</b> (${S.u?.pos || "-"} · ${S.u?.ins || "-"}) sudah dikirim ke Admin. Setelah disetujui, kamu bisa langsung mengakses semua menu.`}
+          ? "Akses akun ini sedang dinonaktifkan Admin. Silakan hubungi Admin bila ada kekeliruan."
+          : `Data <b>${S.u?.name || ""}</b> (${S.u?.pos || "-"} · ${S.u?.ins || "-"}) sedang diperiksa Admin.`}
       </p>
       <div class="row" style="justify-content:center">
         <button class="btn s sm" onclick="checkApprovalStatus()">Cek Status</button>
@@ -1790,7 +1771,7 @@ function renderPending() {
 function checkApprovalStatus() {
   const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === (S.u?.email || "").toLowerCase());
   if (rec && rec.status === "approved") {
-    toast("Selamat! Akunmu sudah disetujui Admin.");
+    toast("Akunmu sudah aktif!");
     tab = "home";
     confetti();
     render();
