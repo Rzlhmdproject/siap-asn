@@ -222,7 +222,7 @@ function addXP(amount) {
 }
 
 /* =====================================================================
-4. MASKOT RUBI (INTERAKTIF & EYE TRACKING)
+4. MASKOT RUBI (CHIBI PROFESIONAL) & LATAR PERKOTAAN MODERN
    ===================================================================== */
 function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
   const p = SKINS[skinIdx] || SKINS[0];
@@ -230,88 +230,177 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
   const has = (x) => eq.includes(x);
 
   const brows = {
-    idle: `<path d="M45 54Q54 49 63 54M77 54Q86 49 95 54"/>`,
-    happy: `<path d="M45 52Q54 46 63 52M77 52Q86 46 95 52"/>`,
-    sad: `<path d="M45 51L63 56M95 51L77 56"/>`
+    idle: `<path d="M46 53Q54 48 62 53M78 53Q86 48 94 53"/>`,
+    happy: `<path d="M45 51Q54 44 63 51M77 51Q86 44 95 51"/>`,
+    sad: `<path d="M46 50L62 56M94 50L78 56"/>`
   }[mood] || "";
 
   const mouth = {
-    idle: `<path d="M62 85Q70 91 78 85" fill="none"/>`,
-    happy: `<path d="M60 84Q70 99 80 84Z" fill="#8a2f2a"/>`,
-    sad: `<path d="M62 91Q70 84 78 91" fill="none"/>`
+    idle: `<path d="M62 84Q70 90 78 84" fill="none"/>`,
+    happy: `<path d="M59 83Q70 99 81 83Z" fill="#7f1d1d"/><path d="M64 90Q70 94 76 90" fill="#fca5a5"/>`,
+    sad: `<path d="M62 90Q70 83 78 90" fill="none"/>`
   }[mood] || "";
 
   return `
-    <svg viewBox="0 0 140 150">
+    <svg viewBox="0 0 140 154" style="filter:drop-shadow(0 6px 10px rgba(15,23,42,.22))">
       <defs>
         <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="${p.body}"/>
-          <stop offset="1" stop-color="${p.dark}" stop-opacity=".85"/>
+          <stop offset="1" stop-color="${p.dark}" stop-opacity=".9"/>
         </linearGradient>
-        <pattern id="${gid}_kp" width="12" height="12" patternUnits="userSpaceOnUse">
-          <rect width="12" height="12" fill="#2563a8"/>
-          <path d="M6 1L11 6L6 11L1 6Z" fill="none" stroke="#dbeafe" stroke-width="1.15" opacity=".9"/>
-          <circle cx="6" cy="6" r="1.5" fill="#93c5fd"/>
-          <circle cx="0" cy="0" r="1.2" fill="#1b3a66"/>
-          <circle cx="12" cy="0" r="1.2" fill="#1b3a66"/>
-          <circle cx="0" cy="12" r="1.2" fill="#1b3a66"/>
-          <circle cx="12" cy="12" r="1.2" fill="#1b3a66"/>
+        <linearGradient id="${gid}_suit" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1e3a5f"/>
+          <stop offset="1" stop-color="#0f172a"/>
+        </linearGradient>
+        <pattern id="${gid}_kp" width="10" height="10" patternUnits="userSpaceOnUse">
+          <rect width="10" height="10" fill="#1d4ed8"/>
+          <path d="M5 1L9 5L5 9L1 5Z" fill="none" stroke="#dbeafe" stroke-width=".9" opacity=".85"/>
+          <circle cx="5" cy="5" r="1.2" fill="#93c5fd"/>
         </pattern>
       </defs>
-      <ellipse cx="70" cy="142" rx="34" ry="5" fill="rgba(0,0,0,.14)"/>
-      ${has("aura") ? `<g fill="#f6b93b"><path d="M16 38l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M122 24l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z"/></g>` : ""}
+
+      <!-- Bayangan lembut di tanah -->
+      <ellipse cx="70" cy="145" rx="36" ry="5.5" fill="rgba(15,23,42,.22)"/>
+
+      <!-- Aura Bintang (jika dipakai) -->
+      ${has("aura") ? `<g fill="#fbbf24"><path d="M14 36l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z"/><path d="M124 22l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z"/><circle cx="116" cy="58" r="2.5"/></g>` : ""}
+
       <g class="bd">
-        ${has("cape") ? `<path d="M46 98Q70 152 94 98L106 142Q70 154 34 142Z" fill="#2f4a9c" stroke="#1d2f6b" stroke-width="2"/>` : ""}
+        ${has("cape") ? `<path d="M44 98Q70 156 96 98L110 144Q70 158 30 144Z" fill="#1e40af" stroke="#0f172a" stroke-width="2.2"/>` : ""}
+
+        <!-- Ekor Fluffy Rubi -->
         <g class="tl">
-          <path d="M96 114Q140 112 132 64Q116 70 104 98Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
-          <path d="M130 66Q138 74 133 88Q122 90 119 84Q127 80 130 66Z" fill="#fff"/>
+          <path d="M96 116Q144 114 134 62Q114 68 103 100Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M132 64Q141 74 135 89Q123 92 119 84Q128 80 132 64Z" fill="#ffffff"/>
         </g>
-        <ellipse cx="56" cy="136" rx="11" ry="5.5" fill="#172033"/>
-        <ellipse cx="84" cy="136" rx="11" ry="5.5" fill="#172033"/>
-        <path d="M44 96 Q70 104 96 96 L99 124 Q98 131 90 132 L50 132 Q42 131 41 124 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2.3" stroke-linejoin="round"/>
-        <path d="M45 98 L34 116 Q37 123 45 121 L50 108 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M95 98 L106 116 Q103 123 95 121 L90 108 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2" stroke-linejoin="round"/>
-        <circle cx="38" cy="119" r="5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.6"/>
-        <circle cx="102" cy="119" r="5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.6"/>
-        <rect x="66.5" y="100" width="7" height="31" rx="2" fill="#1d4478" stroke="#16355c" stroke-width="1"/>
-        <circle cx="70" cy="107" r="1.4" fill="#e0edff"/>
-        <circle cx="70" cy="114.5" r="1.4" fill="#e0edff"/>
-        <circle cx="70" cy="122" r="1.4" fill="#e0edff"/>
-        <path d="M51 95 L70 104 L62 109 L48 100 Z" fill="#16355c" stroke="#0f2542" stroke-width="1"/>
-        <path d="M89 95 L70 104 L78 109 L92 100 Z" fill="#16355c" stroke="#0f2542" stroke-width="1"/>
-        <circle cx="81" cy="112" r="3.4" fill="#f6b93b" stroke="#a86d0a" stroke-width="1"/>
-        <circle cx="81" cy="112" r="1.2" fill="#16355c"/>
-        <rect x="52" y="110.5" width="11" height="3.6" rx="1" fill="#172033" stroke="#e2e8f0" stroke-width="0.6"/>
+
+        <!-- Sepatu Pantofel Profesional -->
+        <ellipse cx="55" cy="139" rx="12" ry="6" fill="#0f172a"/>
+        <ellipse cx="85" cy="139" rx="12" ry="6" fill="#0f172a"/>
+        <path d="M48 137Q55 135 61 137" stroke="#475569" stroke-width="1.4" fill="none"/>
+        <path d="M78 137Q85 135 91 137" stroke="#475569" stroke-width="1.4" fill="none"/>
+
+        <!-- Tubuh: Kemeja Batik Korpri + Jas Blazer Navy Modern -->
+        <path d="M43 96 Q70 105 97 96 L101 127 Q99 134 90 135 L50 135 Q41 134 39 127 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>
+        <!-- Inner Kemeja Batik Korpri -->
+        <path d="M56 97 L84 97 L78 133 L62 133 Z" fill="url(#${gid}_kp)"/>
+        <!-- Kerah Kemeja Putih & Dasi -->
+        <path d="M55 96 L70 108 L85 96 L70 101 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".9"/>
+        <path d="M67 104 L73 104 L74 123 L70 128 L66 123 Z" fill="#ef4444" stroke="#991b1b" stroke-width=".8"/>
+        <!-- Kerah Jas (Lapel) -->
+        <path d="M43 96 L59 96 L64 119 L49 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
+        <path d="M97 96 L81 96 L76 119 L91 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
+
+        <!-- Lengan & Tangan Imut -->
+        <path d="M44 99 L32 117 Q35 125 44 122 L50 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M96 99 L108 117 Q105 125 96 122 L90 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="37" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
+        <circle cx="103" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
+
+        <!-- Pin Korpri Emas & ID Card -->
+        <circle cx="84" cy="111" r="3.6" fill="#fbbf24" stroke="#92400e" stroke-width="1.1"/>
+        <circle cx="84" cy="111" r="1.4" fill="#1e3a5f"/>
+        <rect x="49" y="114" width="12" height="8" rx="1.6" fill="#f8fafc" stroke="#334155" stroke-width=".9"/>
+        <rect x="51" y="116" width="4" height="4" rx=".8" fill="#2563eb"/>
+        <rect x="56.5" y="116.5" width="3" height="1.2" fill="#94a3b8"/>
+        <rect x="56.5" y="118.8" width="2.4" height="1" fill="#94a3b8"/>
+
+        <!-- Kepala Chibi Rubi -->
         <g class="hd">
+          <!-- Telinga Runcing Lembut -->
           <g class="er">
-            <path d="M37 58L26 14L62 38Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
-            <path d="M40 48L34 27L52 38Z" fill="#f4aaa0"/>
+            <path d="M36 58L23 13L62 37Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M39 48L32 25L53 38Z" fill="#fda4af"/>
           </g>
           <g class="er" style="animation-delay:2s">
-            <path d="M103 58L114 14L78 38Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
-            <path d="M100 48L106 27L88 38Z" fill="#f4aaa0"/>
+            <path d="M104 58L117 13L78 37Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M101 48L108 25L87 38Z" fill="#fda4af"/>
           </g>
-          <ellipse cx="70" cy="68" rx="37" ry="31" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5"/>
-          <path d="M33 72Q50 60 70 76Q90 60 107 72Q100 98 70 98Q40 98 33 72Z" fill="${p.belly}"/>
-          <circle cx="47" cy="81" r="5.5" fill="#ff8f7c" opacity=".45"/>
-          <circle cx="93" cy="81" r="5.5" fill="#ff8f7c" opacity=".45"/>
+
+          <!-- Wajah Bulat Menggemaskan -->
+          <ellipse cx="70" cy="67" rx="38" ry="31.5" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5"/>
+          <path d="M32 71Q50 59 70 76Q90 59 108 71Q101 98.5 70 98.5Q39 98.5 32 71Z" fill="${p.belly}"/>
+
+          <!-- Jambul Rambut Atas Keren -->
+          <path d="M62 36Q67 27 74 34Q79 29 82 37Q72 39 62 36Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="1.8" stroke-linejoin="round"/>
+
+          <!-- Pipi Merona Lembut -->
+          <ellipse cx="45" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity=".48"/>
+          <ellipse cx="95" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity=".48"/>
+
+          <!-- Mata Besar Berkilau Ganda -->
           <g class="bk2">
-            <ellipse cx="54" cy="68" rx="8.5" ry="10" fill="#fff" stroke="${p.dark}" stroke-width="1.5"/>
-            <ellipse cx="86" cy="68" rx="8.5" ry="10" fill="#fff" stroke="${p.dark}" stroke-width="1.5"/>
+            <ellipse cx="53.5" cy="67" rx="9" ry="10.8" fill="#ffffff" stroke="${p.dark}" stroke-width="1.6"/>
+            <ellipse cx="86.5" cy="67" rx="9" ry="10.8" fill="#ffffff" stroke="${p.dark}" stroke-width="1.6"/>
             <g class="pu">
-              <circle cx="55" cy="69" r="5.5" fill="#1b2430"/>
-              <circle cx="87" cy="69" r="5.5" fill="#1b2430"/>
-              <circle cx="57" cy="66.5" r="1.9" fill="#fff"/>
-              <circle cx="89" cy="66.5" r="1.9" fill="#fff"/>
+              <circle cx="54.5" cy="68" r="6" fill="#0f172a"/>
+              <circle cx="87.5" cy="68" r="6" fill="#0f172a"/>
+              <circle cx="56.8" cy="65" r="2.2" fill="#ffffff"/>
+              <circle cx="89.8" cy="65" r="2.2" fill="#ffffff"/>
+              <circle cx="52.4" cy="70.8" r="1.1" fill="#e0f2fe"/>
+              <circle cx="85.4" cy="70.8" r="1.1" fill="#e0f2fe"/>
             </g>
           </g>
+
+          <!-- Alis, Hidung & Mulut -->
           <g stroke="${p.dark}" stroke-width="2.6" stroke-linecap="round" fill="none">${brows}</g>
-          <path d="M65 78q5 5 10 0q-5 6-10 0z" fill="#2b211a"/>
-          <g stroke="#2b211a" stroke-width="2.6" stroke-linecap="round">${mouth}</g>
-          ${has("glasses") ? `<g stroke="#1b2430" stroke-width="2.4" fill="rgba(255,255,255,.2)"><circle cx="54" cy="68" r="12"/><circle cx="86" cy="68" r="12"/><path d="M66 68h8"/></g>` : ""}
-          ${has("hat") ? `<ellipse cx="70" cy="40" rx="38" ry="9" fill="#8b5a34" stroke="#5e3a1e" stroke-width="2.5"/><path d="M44 39Q48 12 70 15Q92 12 96 39Z" fill="#a46c3f" stroke="#5e3a1e" stroke-width="2.5"/><path d="M45 34Q70 42 95 34" stroke="#2f8a4c" stroke-width="5" fill="none"/>` : ""}
+          <path d="M64.5 77q5.5 5 11 0q-5.5 6.5-11 0z" fill="#1e293b"/>
+          <g stroke="#1e293b" stroke-width="2.5" stroke-linecap="round">${mouth}</g>
+
+          <!-- Aksesori Kacamata / Topi -->
+          ${has("glasses") ? `<g stroke="#0f172a" stroke-width="2.5" fill="rgba(224,242,254,.25)"><circle cx="53.5" cy="67" r="12.5"/><circle cx="86.5" cy="67" r="12.5"/><path d="M66 67h8"/></g>` : ""}
+          ${has("hat") ? `<ellipse cx="70" cy="39" rx="38" ry="9" fill="#8b5a34" stroke="#5e3a1e" stroke-width="2.4"/><path d="M44 38Q48 11 70 14Q92 11 96 38Z" fill="#a46c3f" stroke="#5e3a1e" stroke-width="2.4"/><path d="M45 33Q70 41 95 33" stroke="#2f8a4c" stroke-width="5" fill="none"/>` : ""}
         </g>
       </g>
+    </svg>`;
+}
+
+function citySceneSvg() {
+  return `
+    <svg viewBox="0 0 400 280" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+      <defs>
+        <linearGradient id="skyCity" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0ea5e9"/>
+          <stop offset="0.6" stop-color="#bae6fd"/>
+          <stop offset="1" stop-color="#fef3c7"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="280" fill="url(#skyCity)"/>
+      <circle cx="332" cy="52" r="24" fill="#fde047"/>
+      <circle cx="332" cy="52" r="34" fill="#fde047" opacity=".25"/>
+      <g fill="#ffffff" opacity=".88">
+        <ellipse cx="76" cy="48" rx="30" ry="9"/>
+        <ellipse cx="102" cy="41" rx="19" ry="8"/>
+        <ellipse cx="235" cy="70" rx="26" ry="8"/>
+      </g>
+      <g fill="#94a3b8" opacity=".55">
+        <rect x="8" y="138" width="42" height="142" rx="2"/>
+        <rect x="58" y="110" width="48" height="170" rx="2"/>
+        <rect x="148" y="128" width="44" height="152" rx="2"/>
+        <rect x="232" y="102" width="54" height="178" rx="2"/>
+        <rect x="318" y="122" width="58" height="158" rx="2"/>
+      </g>
+      <g fill="#334155">
+        <rect x="28" y="148" width="50" height="132" rx="3"/>
+        <rect x="88" y="96" width="56" height="184" rx="3"/>
+        <polygon points="108,96 116,74 124,96" fill="#1e293b"/>
+        <rect x="172" y="118" width="58" height="162" rx="3"/>
+        <rect x="256" y="136" width="52" height="144" rx="3"/>
+        <rect x="336" y="108" width="50" height="172" rx="3"/>
+      </g>
+      <g fill="#fef08a" opacity=".78">
+        <rect x="98" y="108" width="7" height="10" rx="1"/><rect x="112" y="108" width="7" height="10" rx="1"/><rect x="126" y="108" width="7" height="10" rx="1"/>
+        <rect x="98" y="126" width="7" height="10" rx="1"/><rect x="126" y="126" width="7" height="10" rx="1"/>
+        <rect x="98" y="144" width="7" height="10" rx="1"/><rect x="112" y="144" width="7" height="10" rx="1"/>
+        <rect x="182" y="132" width="8" height="10" rx="1"/><rect x="197" y="132" width="8" height="10" rx="1"/><rect x="212" y="132" width="8" height="10" rx="1"/>
+        <rect x="182" y="150" width="8" height="10" rx="1"/><rect x="212" y="150" width="8" height="10" rx="1"/>
+        <rect x="38" y="162" width="7" height="9" rx="1"/><rect x="52" y="162" width="7" height="9" rx="1"/>
+        <rect x="266" y="150" width="7" height="9" rx="1"/><rect x="282" y="150" width="7" height="9" rx="1"/>
+        <rect x="346" y="124" width="7" height="10" rx="1"/><rect x="362" y="124" width="7" height="10" rx="1"/>
+      </g>
+      <path d="M0 226Q100 214 200 224T400 218V280H0Z" fill="#16a34a"/>
+      <rect x="0" y="246" width="400" height="34" fill="#1e293b"/>
+      <line x1="0" y1="263" x2="400" y2="263" stroke="#f8fafc" stroke-width="2.5" stroke-dasharray="16 14" opacity=".65"/>
     </svg>`;
 }
 
@@ -554,22 +643,12 @@ function renderLogin() {
   $("app").innerHTML = `
     <div class="auth-shell">
       <div class="scene" style="height:295px">
-        <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%">
-          <circle cx="330" cy="56" r="26" fill="#ffd966"/>
-          <path d="M0 190Q90 135 200 184T400 165V300H0Z" fill="#a8cf9f"/>
-          <path d="M0 228Q120 182 250 224T400 206V300H0Z" fill="#6fae71"/>
-          <path d="M0 264Q150 232 300 262T400 250V300H0Z" fill="#2f8a4c"/>
-          <g fill="#fff" opacity=".9">
-            <ellipse cx="80" cy="52" rx="30" ry="10"/>
-            <ellipse cx="105" cy="45" rx="20" ry="9"/>
-            <ellipse cx="250" cy="84" rx="26" ry="8"/>
-          </g>
-        </svg>
+        ${citySceneSvg()}
         <div style="position:absolute;left:0;right:0;top:14px;text-align:center">
-          <div style="font-size:11.5px;font-weight:900;color:#1c5d33;letter-spacing:.14em">LATIHAN CAT SKD &amp; SKB</div>
-          <h1 style="font-size:34px;color:#143a24;margin-top:2px">Siap ASN</h1>
+          <div style="font-size:11.5px;font-weight:900;color:#0f172a;letter-spacing:.14em;text-shadow:0 1px 4px rgba(255,255,255,.85)">LATIHAN CAT SKD &amp; SKB</div>
+          <h1 style="font-size:34px;color:#0f172a;margin-top:2px;text-shadow:0 2px 8px rgba(255,255,255,.9)">Siap ASN</h1>
         </div>
-        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(134, "happy", regSkin, [])}</div>
+        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(136, "happy", regSkin, [])}</div>
       </div>
 
       <div class="card" style="margin-top:14px">
@@ -1560,7 +1639,7 @@ function openLeagueProfile(i) {
 }
 
 /* =====================================================================
-12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PEMANDANGAN)
+12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PERKOTAAN)
    ===================================================================== */
 const BADGES = [
   ["Pemula", "Selesaikan 1 latihan", () => S.gm, 1],
@@ -1590,24 +1669,14 @@ function renderProfile() {
   $("app").innerHTML = `
     ${S.cfg && S.cfg.announcement ? `<div class="ann-banner">📢 ${S.cfg.announcement}</div>` : ""}
     <div class="scene" style="margin-bottom:12px;padding:12px 14px 16px">
-      <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
-        <circle cx="332" cy="48" r="24" fill="#ffd966"/>
-        <path d="M0 175Q95 125 200 170T400 155V260H0Z" fill="#a8cf9f"/>
-        <path d="M0 205Q120 165 255 204T400 188V260H0Z" fill="#6fae71"/>
-        <path d="M0 232Q150 208 300 234T400 222V260H0Z" fill="#2f8a4c"/>
-        <g fill="#fff" opacity=".88">
-          <ellipse cx="78" cy="46" rx="28" ry="9"/>
-          <ellipse cx="102" cy="40" rx="18" ry="8"/>
-          <ellipse cx="242" cy="72" rx="24" ry="7"/>
-        </g>
-      </svg>
+      ${citySceneSvg()}
       <div style="position:relative;z-index:1">
         <div class="row sb nw"><span></span><button class="btn s sm" onclick="go('set')">${ic("gear", 16)} Pengaturan</button></div>
-        <div style="display:flex;justify-content:center;margin-top:4px">${avatarHtml(136, "happy")}</div>
-        <h1 style="text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35)">${u.name}</h1>
-        <p class="mu" style="text-align:center;color:#f0fdf4;text-shadow:0 1px 4px rgba(0,0,0,.35)">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
+        <div style="display:flex;justify-content:center;margin-top:4px">${avatarHtml(138, "happy")}</div>
+        <h1 style="text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45)">${u.name}</h1>
+        <p class="mu" style="text-align:center;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,.45)">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
         <div class="bar" style="margin:10px 0 2px;background:rgba(255,255,255,.32)"><i style="width:${(S.xp % 300) / 3}%;background:var(--go)"></i></div>
-        <p class="mu" style="text-align:center;color:#f0fdf4">${S.xp % 300}/300 XP ke level berikutnya</p>
+        <p class="mu" style="text-align:center;color:#f8fafc">${S.xp % 300}/300 XP ke level berikutnya</p>
       </div>
     </div>
 
