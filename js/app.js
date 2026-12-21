@@ -169,6 +169,11 @@ let avatarUid = 0;
 let adminTab = "users";
 let adminQFilter = "ALL";
 let lastBugReport = null;
+let catMapTab = "ALL";
+let revFilter = "WRONG"; // "WRONG" | "OK" | "ALL"
+let revCat = "ALL";
+let lastCatReview = null;
+let lastArenaReview = null;
 const getAllQuestions = () => [...QUESTIONS, ...(S.customQ || [])];
 
 function beep(freq, dur = 0.12, type = "sine") {
@@ -228,7 +233,7 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
   const p = SKINS[skinIdx] || SKINS[0];
   const gid = "fg" + (++avatarUid);
   const has = (x) => eq.includes(x);
-  const g = gender || S.u?.gender || "m"; // "m" cowok | "f" cewek | "h" berhijab
+  const g = gender || S.u?.gender || "m";
   const isFem = g === "f" || g === "h";
 
   const brows = {
@@ -1065,7 +1070,7 @@ const STAGES = {
     { id: "s1", t: "Gerbang TWK", d: "Pilar negara, UUD 1945, integritas, merit. Lulus stage: akurasi ≥ 60%.", cat: "TWK" },
     { id: "s2", t: "Lembah TIU", d: "Deret angka, silogisme, aritmetika, verbal.", cat: "TIU" },
     { id: "s3", t: "Pos TKP", d: "Pelayanan publik, kerja tim, anti gratifikasi.", cat: "TKP" },
-    { id: "s4", t: "Boss CAT SKD", d: "Simulasi hingga 110 soal (30 TWK, 35 TIU, 45 TKP) berskala 550. Lulus bila semua ambang batas terpenuhi.", boss: "SKD" }
+    { id: "s4", t: "Boss CAT SKD", d: "Simulasi 110 soal (30 TWK, 35 TIU, 45 TKP) berskala 550. Lulus bila semua ambang batas terpenuhi.", boss: "SKD" }
   ],
   SKB: [
     { id: "b1", t: "Regulasi & Teknis", d: "Materi SKB dinamis menyesuaikan jabatan yang kamu daftarkan + regulasi dasar ASN.", cat: "SKB" },
@@ -1181,7 +1186,7 @@ function openStage(id) {
 }
 
 /* =====================================================================
-9. ARENA KUIS (FILTER DINAMIS target_pos UNTUK SKB)
+9. ARENA KUIS (FILTER DINAMIS target_pos + EVALUASI ACCORDION)
    ===================================================================== */
 function getArenaPool(tp = topic) {
   const allQ = getAllQuestions();
@@ -1217,7 +1222,7 @@ function renderArena() {
     </div>
     <div class="card">
       <h2>Simulasi CAT SKD</h2>
-      <p class="mu" style="margin-bottom:10px">Format BKN: hingga 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, skala resmi 550.</p>
+      <p class="mu" style="margin-bottom:10px">Format BKN: 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, skala resmi 550.</p>
       <button class="btn g w" onclick="startCat('SKD')">Mulai Simulasi SKD</button>
     </div>
     <div class="card">
@@ -1383,6 +1388,7 @@ function answerArena(i) {
 
   const isLast = G.i >= G.qs.length - 1;
   const mood = sc === 5 ? "happy" : sc >= 3 ? "idle" : "sad";
+  const keyIdx = q.k ? q.k.indexOf(5) : q.a;
   $("fb").innerHTML = `
     <div class="card pop">
       <div class="row nw">
@@ -1392,12 +1398,71 @@ function answerArena(i) {
           ${q.k && i >= 0 ? `<div class="mu">Skor opsimu ${q.k[i]}/5</div>` : ""}
         </div>
       </div>
-      <div class="fb"><b>Pembahasan:</b> ${q.w}</div>
+      <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--s2);border-left:4px solid ${sc === 5 ? "var(--gr)" : "var(--go)"}">
+        <div style="font-size:11.5px;font-weight:900;color:var(--gr);margin-bottom:3px">💡 KUNCI &amp; INTI MATERI</div>
+        <div style="font-size:12.5px;font-weight:800;margin-bottom:4px">Jawaban tepat: ${q.o[keyIdx]}</div>
+        <div style="font-size:13px;line-height:1.5">${q.w}</div>
+      </div>
       <button class="btn w" style="margin-top:10px" onclick="${isLast ? "finishArena()" : "G.i++;nextArenaQuestion()"}">
         ${isLast ? "Lihat Hasil" : "Soal berikutnya →"}
       </button>
     </div>`;
   $("fb").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function buildReviewItemHtml(x, idx, defaultOpen = false) {
+  const q = x.q;
+  const ansIdx = x.i;
+  const sc = x.sc;
+  const keyIdx = q.k ? q.k.indexOf(5) : q.a;
+  const isPerfect = sc === 5;
+  const badgeColor = isPerfect ? "var(--gr)" : sc >= 3 ? "#d97706" : "var(--rd)";
+  const badgeLabel = isPerfect ? "Benar (5)" : sc > 0 && q.k ? `Skor ${sc}/5` : ansIdx === undefined || ansIdx < 0 ? "Kosong (0)" : "Salah (0)";
+
+  return `
+    <details ${defaultOpen ? "open" : ""} style="border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--s1)">
+      <summary style="cursor:pointer;list-style:none;outline:none">
+        <div class="row sb nw" style="gap:8px;align-items:flex-start">
+          <div style="min-width:0;flex:1">
+            <div style="font-size:11px;font-weight:900;color:var(--mu);margin-bottom:2px">#${idx + 1} · ${q.c}${q.s ? " · " + q.s : ""}</div>
+            <div style="font-size:13.5px;font-weight:800;line-height:1.35">${q.q}</div>
+          </div>
+          <span style="flex:none;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;color:#fff;background:${badgeColor}">${badgeLabel}</span>
+        </div>
+      </summary>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd)">
+        <div class="g2" style="gap:8px;margin-bottom:8px">
+          <div style="padding:8px 10px;border-radius:8px;background:var(--s2);font-size:12px">
+            <div class="mu" style="font-size:10.5px;font-weight:800;margin-bottom:2px">JAWABANMU</div>
+            <b style="color:${isPerfect ? "var(--gr)" : "var(--rd)"}">${ansIdx === undefined || ansIdx < 0 ? "Tidak dijawab" : q.o[ansIdx]}</b>
+          </div>
+          <div style="padding:8px 10px;border-radius:8px;background:rgba(47,138,76,.12);font-size:12px">
+            <div style="font-size:10.5px;font-weight:900;color:var(--gr);margin-bottom:2px">KUNCI BENAR</div>
+            <b style="color:var(--gr)">${q.o[keyIdx]}</b>
+          </div>
+        </div>
+        <div style="padding:9px 11px;border-radius:8px;background:var(--s2);border-left:4px solid var(--gr);font-size:12.5px;line-height:1.5">
+          <b style="color:var(--gr)">💡 Inti Materi:</b> ${q.w}
+        </div>
+      </div>
+    </details>`;
+}
+
+function renderArenaReviewList() {
+  const el = $("arena-rev-list");
+  if (!el || !lastArenaReview) return;
+  const items = lastArenaReview
+    .map((x, idx) => ({ x, idx }))
+    .filter(({ x }) => {
+      if (revFilter === "WRONG") return x.sc < 5;
+      if (revFilter === "OK") return x.sc === 5;
+      return true;
+    });
+  if (!items.length) {
+    el.innerHTML = `<div class="mu" style="text-align:center;padding:14px 0">Tidak ada soal pada filter ini.</div>`;
+    return;
+  }
+  el.innerHTML = items.map(({ x, idx }, k) => buildReviewItemHtml(x, idx, k === 0)).join("");
 }
 
 function finishArena() {
@@ -1418,6 +1483,10 @@ function finishArena() {
     if (stars > (S.stg[g.stg] || 0)) S.stg[g.stg] = stars;
   }
 
+  lastArenaReview = g.rv;
+  const wrongCnt = g.rv.filter((x) => x.sc < 5).length;
+  revFilter = wrongCnt > 0 ? "WRONG" : "ALL";
+
   saveState();
   G = null;
   if (acc >= 0.8 || stars === 3) confetti();
@@ -1433,23 +1502,29 @@ function finishArena() {
       <b>+${xp} XP · +${coins} koin</b>
     </div>
     <div class="card">
-      <h2>Evaluasi Jawaban</h2>
-      ${g.rv.map((x, n) => `
-        <div class="lr">
-          <div class="row sb"><span class="tag">${n + 1}. ${x.q.c} · ${x.q.s}</span><b>${x.sc === 5 ? "Benar" : x.sc >= 3 ? "Sebagian" : "Salah"} · ${x.pts}</b></div>
-          <p style="font-size:13px;margin:4px 0;font-weight:700">${x.q.q}</p>
-          ${x.sc < 5 ? `<p class="mu">Kunci: ${x.q.o[x.q.k ? x.q.k.indexOf(5) : x.q.a]}</p><div class="fb">${x.q.w}</div>` : ""}
-        </div>`).join("")}
+      <div class="row sb" style="margin-bottom:8px">
+        <h2 style="margin:0">Pembahasan Ringkas</h2>
+        <span class="mu" style="font-size:11.5px">Ketuk soal untuk buka/tutup</span>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:10px">
+        ${[
+          ["WRONG", `Perlu Dipelajari (${wrongCnt})`],
+          ["OK", `Benar (${g.rv.length - wrongCnt})`],
+          ["ALL", `Semua (${g.rv.length})`]
+        ].map(([k, l]) => `<button class="chp ar-rf ${revFilter === k ? "on" : ""}" onclick="revFilter='${k}';document.querySelectorAll('.ar-rf').forEach(b=>b.classList.toggle('on',b.textContent==='${l}'));renderArenaReviewList()">${l}</button>`).join("")}
+      </div>
+      <div id="arena-rev-list"></div>
     </div>
     <div class="row">
       <button class="btn" onclick="startArena(${replayArgs})">Latihan lagi</button>
       <button class="btn s" onclick="go('${g.stg ? "misi" : "home"}')">${g.stg ? "Peta Misi" : "Beranda"}</button>
     </div>`;
+  renderArenaReviewList();
   window.scrollTo(0, 0);
 }
 
 /* =====================================================================
-10. SIMULASI CAT SKD & SKB (FILTER DINAMIS target_pos)
+10. SIMULASI CAT SKD & SKB (MODAL DAFTAR SOAL + EVALUASI ANTI-JENUH)
    ===================================================================== */
 const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
@@ -1495,28 +1570,77 @@ function startCat(kind, stg = null) {
 
 function drawCat() {
   const q = C.qs[C.i];
+  const answered = Object.keys(C.a).length;
+  const doubtful = Object.values(C.d).filter(Boolean).length;
+
   $("app").innerHTML = `
-    <div class="card" style="padding:10px 14px">
-      <div class="row sb">
-        <b>CAT ${C.k} · ${C.i + 1}/${C.qs.length}</b>
+    <div class="card" style="padding:10px 14px;margin-bottom:10px">
+      <div class="row sb nw">
+        <div>
+          <b style="font-size:14.5px">CAT ${C.k} · ${C.i + 1}/${C.qs.length}</b>
+          <div class="mu" style="font-size:11px">Terjawab ${answered}/${C.qs.length}${doubtful ? ` · Ragu ${doubtful}` : ""}</div>
+        </div>
         <span class="chip" id="ct">${formatTime(C.rem)}</span>
-        <button class="btn s sm" onclick="if(confirm('Akhiri ujian sekarang?'))finishCat()">Selesai</button>
+        <div class="row nw" style="gap:6px">
+          <button class="btn s sm" onclick="openCatMap()">Daftar Soal</button>
+          <button class="btn r sm" onclick="if(confirm('Akhiri ujian sekarang?'))finishCat()">Selesai</button>
+        </div>
       </div>
     </div>
-    <div class="ng">
-      ${C.qs.map((_, n) => `<button class="${C.d[n] ? "db" : C.a[n] !== undefined ? "an" : ""} ${n === C.i ? "cu" : ""}" onclick="C.i=${n};drawCat()">${n + 1}</button>`).join("")}
-    </div>
+
     <div class="card">
-      <span class="tag">${q.c}</span>
-      <p style="font-size:16px;font-weight:800;margin:6px 0 12px">${q.q}</p>
-      ${q.o.map((o, i) => `<button class="op neu ${C.a[C.i] === i ? "sel" : ""}" onclick="C.a[${C.i}]=${i};drawCat()"><b>${String.fromCharCode(65 + i)}</b>${o}</button>`).join("")}
-      <div class="row sb">
-        <button class="btn s sm" onclick="if(C.i>0){C.i--;drawCat()}">←</button>
+      <div class="row sb" style="margin-bottom:8px">
+        <span class="tag">${q.c}${q.s ? " · " + q.s : ""}</span>
+        ${C.d[C.i] ? `<span class="badge-warn">Ragu-ragu</span>` : ""}
+      </div>
+      <p style="font-size:16px;font-weight:800;line-height:1.5;margin:4px 0 14px">${q.q}</p>
+      ${q.o.map((o, i) => `
+        <button class="op neu ${C.a[C.i] === i ? "sel" : ""}" onclick="C.a[${C.i}]=${i};drawCat()">
+          <b>${String.fromCharCode(65 + i)}</b>${o}
+        </button>`).join("")}
+      <div class="row sb" style="margin-top:12px">
+        <button class="btn s sm" ${C.i === 0 ? "disabled" : ""} onclick="if(C.i>0){C.i--;drawCat()}">← Sebelumnya</button>
         <button class="btn g sm" onclick="C.d[C.i]=!C.d[C.i];drawCat()">${C.d[C.i] ? "Batal ragu" : "Ragu-ragu"}</button>
-        <button class="btn sm" onclick="if(C.i<C.qs.length-1){C.i++;drawCat()}">→</button>
+        <button class="btn sm" ${C.i >= C.qs.length - 1 ? "disabled" : ""} onclick="if(C.i<C.qs.length-1){C.i++;drawCat()}">Berikutnya →</button>
       </div>
     </div>
-    <p class="mu">Seperti CAT BKN: jawaban kosong bernilai 0. Pembahasan tampil setelah ujian.</p>`;
+
+    <p class="mu" style="text-align:center;font-size:11.5px">Tips: Gunakan keyboard <b>A–E</b> memilih, <b>←/→</b> ganti soal, <b>R</b> tandai ragu.</p>`;
+}
+
+function openCatMap() {
+  catMapTab = C.k === "SKD" ? (C.qs[C.i]?.c || "ALL") : "ALL";
+  openModal(`
+    <div class="row sb" style="margin-bottom:10px">
+      <h2 style="margin:0">Daftar Soal (${Object.keys(C.a).length}/${C.qs.length})</h2>
+      <button class="chp" onclick="closeModal()">Tutup</button>
+    </div>
+    ${C.k === "SKD" ? `
+      <div class="row" style="margin-bottom:10px;gap:6px">
+        ${["ALL", "TWK", "TIU", "TKP"].map((t) => {
+          const label = t === "ALL" ? "Semua" : t;
+          return `<button class="chp cmap-tab ${catMapTab === t ? "on" : ""}" onclick="catMapTab='${t}';document.querySelectorAll('.cmap-tab').forEach(b=>b.classList.toggle('on',b.textContent==='${label}'));renderCatMapGrid()">${label}</button>`;
+        }).join("")}
+      </div>` : ""}
+    <div class="ng" id="cmap-grid" style="max-height:52vh;overflow-y:auto;padding-right:4px"></div>
+    <div class="row sb mu" style="margin-top:10px;font-size:11px">
+      <span>● Hijau: Terjawab</span>
+      <span>● Kuning: Ragu</span>
+      <span>● Kosong</span>
+    </div>`);
+  renderCatMapGrid();
+}
+
+function renderCatMapGrid() {
+  const el = $("cmap-grid");
+  if (!el || !C) return;
+  el.innerHTML = C.qs
+    .map((q, n) => {
+      if (catMapTab !== "ALL" && q.c !== catMapTab) return "";
+      const cls = `${C.d[n] ? "db" : C.a[n] !== undefined ? "an" : ""} ${n === C.i ? "cu" : ""}`;
+      return `<button class="${cls}" onclick="C.i=${n};closeModal();drawCat()">${n + 1}</button>`;
+    })
+    .join("");
 }
 
 function countUp(id, target) {
@@ -1530,6 +1654,24 @@ function countUp(id, target) {
   }, 25);
 }
 
+function renderCatReviewList() {
+  const el = $("cat-rev-list");
+  if (!el || !lastCatReview) return;
+  const items = lastCatReview
+    .map((x, idx) => ({ x, idx }))
+    .filter(({ x }) => {
+      if (revCat !== "ALL" && x.q.c !== revCat) return false;
+      if (revFilter === "WRONG") return x.sc < 5;
+      if (revFilter === "OK") return x.sc === 5;
+      return true;
+    });
+  if (!items.length) {
+    el.innerHTML = `<div class="mu" style="text-align:center;padding:14px 0">Tidak ada soal pada filter ini.</div>`;
+    return;
+  }
+  el.innerHTML = items.map(({ x, idx }, k) => buildReviewItemHtml(x, idx, k === 0)).join("");
+}
+
 function finishCat() {
   if (!C) return;
   clearInterval(catTimer);
@@ -1538,12 +1680,20 @@ function finishCat() {
 
   const raw = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
   const cnt = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
+  const revItems = [];
   c.qs.forEach((q, n) => {
-    const sc = getScore5(q, c.a[n]);
+    const a = c.a[n];
+    const sc = getScore5(q, a);
     raw[q.c] += sc;
     cnt[q.c]++;
     recordAnswer(q, sc);
+    revItems.push({ q, i: a, sc });
   });
+
+  lastCatReview = revItems;
+  const wrongCnt = revItems.filter((x) => x.sc < 5).length;
+  revFilter = wrongCnt > 0 ? "WRONG" : "ALL";
+  revCat = "ALL";
 
   const scores = {};
   let pass = false;
@@ -1597,21 +1747,29 @@ function finishCat() {
     </div>
     <div class="card"><h2>Rincian ${c.k === "SKD" ? "vs Ambang Batas (KepmenPANRB 674/2026)" : ""}</h2>${rows}</div>
     <div class="card">
-      <h2>Pembahasan</h2>
-      ${c.qs.map((q, n) => {
-        const a = c.a[n];
-        const s = getScore5(q, a);
-        return `
-          <div class="lr">
-            <span class="tag">${n + 1}. ${q.c} · ${q.s} · ${s === 5 ? "Benar" : s > 0 && q.k ? "Skor " + s : "Salah"}</span>
-            <p style="font-size:13px;font-weight:700;margin:3px 0">${q.q}</p>
-            <p class="mu">Jawabanmu: ${a === undefined ? "kosong (0)" : q.o[a]} · Kunci: ${q.o[q.k ? q.k.indexOf(5) : q.a]}</p>
-            <div class="fb">${q.w}</div>
-          </div>`;
-      }).join("")}
+      <div class="row sb" style="margin-bottom:8px">
+        <h2 style="margin:0">Pembahasan Ringkas</h2>
+        <span class="mu" style="font-size:11.5px">Ketuk soal untuk buka/tutup</span>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:8px">
+        ${[
+          ["WRONG", `Perlu Dipelajari (${wrongCnt})`],
+          ["OK", `Benar (${revItems.length - wrongCnt})`],
+          ["ALL", `Semua (${revItems.length})`]
+        ].map(([k, l]) => `<button class="chp cat-rf ${revFilter === k ? "on" : ""}" onclick="revFilter='${k}';document.querySelectorAll('.cat-rf').forEach(b=>b.classList.toggle('on',b.textContent==='${l}'));renderCatReviewList()">${l}</button>`).join("")}
+      </div>
+      ${c.k === "SKD" ? `
+        <div class="row" style="gap:6px;margin-bottom:10px">
+          ${["ALL", "TWK", "TIU", "TKP"].map((t) => {
+            const label = t === "ALL" ? "Semua Subtes" : t;
+            return `<button class="chp cat-cf ${revCat === t ? "on" : ""}" onclick="revCat='${t}';document.querySelectorAll('.cat-cf').forEach(b=>b.classList.toggle('on',b.textContent==='${label}'));renderCatReviewList()">${label}</button>`;
+          }).join("")}
+        </div>` : ""}
+      <div id="cat-rev-list"></div>
     </div>
     <button class="btn w" onclick="go('${c.stg ? "misi" : "home"}')">Kembali</button>`;
   countUp("bigs", tot);
+  renderCatReviewList();
   window.scrollTo(0, 0);
 }
 
