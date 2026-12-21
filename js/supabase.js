@@ -10,7 +10,7 @@ const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_
 
 const isCloudReady = () => Boolean(sb);
 
-// Tarik konfigurasi global, bank soal kustom, dan daftar user (beserta pass_hash)
+// Tarik konfigurasi global, bank soal kustom, dan daftar user
 async function syncFromSupabase() {
   if (!isCloudReady()) return false;
   try {
@@ -45,7 +45,7 @@ async function syncFromSupabase() {
         pos: u.pos || "",
         ins: u.ins || "",
         skin: u.skin || 0,
-        status: u.status || "pending",
+        status: u.status || "approved",
         xp: u.xp || 0,
         coin: u.coin ?? 80,
         streak: u.streak || 0
@@ -80,7 +80,7 @@ async function pushUserToSupabase() {
       progress: typeof extractProgress === "function" ? extractProgress(S) : {}
     };
     if (rec?.pass) payload.pass_hash = rec.pass;
-    if (rec?.status) payload.status = rec.status;
+    payload.status = rec?.status || "approved";
 
     await sb.from("users").upsert(payload, { onConflict: "email" });
   } catch (err) {
@@ -94,7 +94,7 @@ async function pushConfigToSupabase() {
   try {
     await sb.from("app_config").upsert({
       id: 1,
-      max_users: S.cfg.maxUsers || 10,
+      max_users: S.cfg.maxUsers || 100,
       announcement: S.cfg.announcement || "",
       default_exam: S.cfg.defaultExam || null,
       updated_at: new Date().toISOString()
@@ -142,5 +142,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     }
   }
   await syncFromSupabase();
+
+  if (S.logged && !S.isAdmin && S.u && S.u.email) {
+    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === S.u.email.toLowerCase());
+    if (rec && rec.status === "approved" && tab === "pending") {
+      tab = S.u.pos ? "home" : "onb";
+    }
+  }
+
   if (typeof render === "function") render();
 });
