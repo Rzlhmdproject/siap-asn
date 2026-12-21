@@ -1,7 +1,7 @@
 /* =====================================================================
    SUPABASE SYNC — SIAP ASN (Cloud Database, Auth & Dynamic Position Filter)
    ===================================================================== */
-const SUPABASE_URL = "https://GANTI_DENGAN_PROJECT_URL.supabase.co";
+const SUPABASE_URL = "https://ufzocnqbgcsjtrhfkdqx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pENsY7yW6vsfchR6KVXWag_WPMVCvmg";
 
 const sb =
