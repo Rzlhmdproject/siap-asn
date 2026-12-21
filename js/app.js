@@ -76,6 +76,7 @@ function syncActiveUserToDirectory() {
     rec.pos = S.u.pos || rec.pos;
     rec.ins = S.u.ins || rec.ins;
     rec.skin = S.u.skin || 0;
+    rec.gender = S.u.gender || "m";
   }
 }
 
@@ -122,7 +123,6 @@ const saveState = () => {
     }
     localStorage.setItem("sa7", JSON.stringify(S));
 
-    // Otomatis simpan progres ke Supabase (jeda 1.5 detik)
     if (typeof pushUserToSupabase === "function" && S.u && S.u.email && !S.isAdmin) {
       clearTimeout(_syncTimer);
       _syncTimer = setTimeout(() => pushUserToSupabase(), 1500);
@@ -222,15 +222,19 @@ function addXP(amount) {
 }
 
 /* =====================================================================
-4. MASKOT RUBI (CHIBI PROFESIONAL) & LATAR PERKOTAAN MODERN
+4. MASKOT RUBI (COWOK / CEWEK / BERHIJAB) & LATAR PERKOTAAN
    ===================================================================== */
-function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
+function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
   const p = SKINS[skinIdx] || SKINS[0];
   const gid = "fg" + (++avatarUid);
   const has = (x) => eq.includes(x);
+  const g = gender || S.u?.gender || "m"; // "m" cowok | "f" cewek | "h" berhijab
+  const isFem = g === "f" || g === "h";
 
   const brows = {
-    idle: `<path d="M46 53Q54 48 62 53M78 53Q86 48 94 53"/>`,
+    idle: isFem
+      ? `<path d="M46 52Q54 47 62 52M78 52Q86 47 94 52"/>`
+      : `<path d="M46 53Q54 48 62 53M78 53Q86 48 94 53"/>`,
     happy: `<path d="M45 51Q54 44 63 51M77 51Q86 44 95 51"/>`,
     sad: `<path d="M46 50L62 56M94 50L78 56"/>`
   }[mood] || "";
@@ -259,45 +263,44 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
         </pattern>
       </defs>
 
-      <!-- Bayangan lembut di tanah -->
       <ellipse cx="70" cy="145" rx="36" ry="5.5" fill="rgba(15,23,42,.22)"/>
 
-      <!-- Aura Bintang (jika dipakai) -->
       ${has("aura") ? `<g fill="#fbbf24"><path d="M14 36l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z"/><path d="M124 22l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z"/><circle cx="116" cy="58" r="2.5"/></g>` : ""}
 
       <g class="bd">
         ${has("cape") ? `<path d="M44 98Q70 156 96 98L110 144Q70 158 30 144Z" fill="#1e40af" stroke="#0f172a" stroke-width="2.2"/>` : ""}
 
-        <!-- Ekor Fluffy Rubi -->
         <g class="tl">
           <path d="M96 116Q144 114 134 62Q114 68 103 100Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.4" stroke-linejoin="round"/>
           <path d="M132 64Q141 74 135 89Q123 92 119 84Q128 80 132 64Z" fill="#ffffff"/>
         </g>
 
-        <!-- Sepatu Pantofel Profesional -->
         <ellipse cx="55" cy="139" rx="12" ry="6" fill="#0f172a"/>
         <ellipse cx="85" cy="139" rx="12" ry="6" fill="#0f172a"/>
         <path d="M48 137Q55 135 61 137" stroke="#475569" stroke-width="1.4" fill="none"/>
         <path d="M78 137Q85 135 91 137" stroke="#475569" stroke-width="1.4" fill="none"/>
 
-        <!-- Tubuh: Kemeja Batik Korpri + Jas Blazer Navy Modern -->
         <path d="M43 96 Q70 105 97 96 L101 127 Q99 134 90 135 L50 135 Q41 134 39 127 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>
-        <!-- Inner Kemeja Batik Korpri -->
         <path d="M56 97 L84 97 L78 133 L62 133 Z" fill="url(#${gid}_kp)"/>
-        <!-- Kerah Kemeja Putih & Dasi -->
         <path d="M55 96 L70 108 L85 96 L70 101 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".9"/>
-        <path d="M67 104 L73 104 L74 123 L70 128 L66 123 Z" fill="#ef4444" stroke="#991b1b" stroke-width=".8"/>
-        <!-- Kerah Jas (Lapel) -->
+
+        ${isFem
+          ? `<g fill="#f43f5e" stroke="#9f1239" stroke-width=".9" stroke-linejoin="round">
+               <polygon points="70,106 60,101 60,111"/>
+               <polygon points="70,106 80,101 80,111"/>
+               <circle cx="70" cy="106" r="2.8" fill="#fb7185"/>
+             </g>`
+          : `<path d="M67 104 L73 104 L74 123 L70 128 L66 123 Z" fill="#ef4444" stroke="#991b1b" stroke-width=".8"/>`
+        }
+
         <path d="M43 96 L59 96 L64 119 L49 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
         <path d="M97 96 L81 96 L76 119 L91 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
 
-        <!-- Lengan & Tangan Imut -->
         <path d="M44 99 L32 117 Q35 125 44 122 L50 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
         <path d="M96 99 L108 117 Q105 125 96 122 L90 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
         <circle cx="37" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
         <circle cx="103" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
 
-        <!-- Pin Korpri Emas & ID Card -->
         <circle cx="84" cy="111" r="3.6" fill="#fbbf24" stroke="#92400e" stroke-width="1.1"/>
         <circle cx="84" cy="111" r="1.4" fill="#1e3a5f"/>
         <rect x="49" y="114" width="12" height="8" rx="1.6" fill="#f8fafc" stroke="#334155" stroke-width=".9"/>
@@ -305,9 +308,7 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
         <rect x="56.5" y="116.5" width="3" height="1.2" fill="#94a3b8"/>
         <rect x="56.5" y="118.8" width="2.4" height="1" fill="#94a3b8"/>
 
-        <!-- Kepala Chibi Rubi -->
         <g class="hd">
-          <!-- Telinga Runcing Lembut -->
           <g class="er">
             <path d="M36 58L23 13L62 37Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
             <path d="M39 48L32 25L53 38Z" fill="#fda4af"/>
@@ -317,21 +318,28 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
             <path d="M101 48L108 25L87 38Z" fill="#fda4af"/>
           </g>
 
-          <!-- Wajah Bulat Menggemaskan -->
-          <ellipse cx="70" cy="67" rx="38" ry="31.5" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5"/>
-          <path d="M32 71Q50 59 70 76Q90 59 108 71Q101 98.5 70 98.5Q39 98.5 32 71Z" fill="${p.belly}"/>
+          ${g === "h" ? `<path d="M31 74Q30 34 70 32Q110 34 109 74Q112 104 70 107Q28 104 31 74Z" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>` : ""}
 
-          <!-- Jambul Rambut Atas Keren -->
-          <path d="M62 36Q67 27 74 34Q79 29 82 37Q72 39 62 36Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="1.8" stroke-linejoin="round"/>
+          <ellipse cx="70" cy="67" rx="${g === "h" ? 34 : 38}" ry="${g === "h" ? 29.5 : 31.5}" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5"/>
+          <path d="${g === "h" ? "M36 72Q52 61 70 76Q88 61 104 72Q97 96 70 96Q43 96 36 72Z" : "M32 71Q50 59 70 76Q90 59 108 71Q101 98.5 70 98.5Q39 98.5 32 71Z"}" fill="${p.belly}"/>
 
-          <!-- Pipi Merona Lembut -->
-          <ellipse cx="45" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity=".48"/>
-          <ellipse cx="95" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity=".48"/>
+          ${g === "h" ? `<path d="M40 91Q70 108 100 91Q88 109 70 109Q52 109 40 91Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.4"/>` : ""}
 
-          <!-- Mata Besar Berkilau Ganda -->
+          ${g === "m" ? `<path d="M62 36Q67 27 74 34Q79 29 82 37Q72 39 62 36Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="1.8" stroke-linejoin="round"/>` : ""}
+          ${g === "f" ? `
+            <g transform="translate(94,40) rotate(22)" fill="#f43f5e" stroke="#9f1239" stroke-width="1.1" stroke-linejoin="round">
+              <polygon points="0,0 -9,-6 -9,6"/>
+              <polygon points="0,0 9,-6 9,6"/>
+              <circle cx="0" cy="0" r="2.8" fill="#fb7185"/>
+            </g>` : ""}
+
+          <ellipse cx="45" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".6" : ".42"}"/>
+          <ellipse cx="95" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".6" : ".42"}"/>
+
           <g class="bk2">
             <ellipse cx="53.5" cy="67" rx="9" ry="10.8" fill="#ffffff" stroke="${p.dark}" stroke-width="1.6"/>
             <ellipse cx="86.5" cy="67" rx="9" ry="10.8" fill="#ffffff" stroke="${p.dark}" stroke-width="1.6"/>
+            ${isFem ? `<path d="M45 61L40 57M47 58L44 53M95 61L100 57M93 58L96 53" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>` : ""}
             <g class="pu">
               <circle cx="54.5" cy="68" r="6" fill="#0f172a"/>
               <circle cx="87.5" cy="68" r="6" fill="#0f172a"/>
@@ -342,12 +350,10 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
             </g>
           </g>
 
-          <!-- Alis, Hidung & Mulut -->
-          <g stroke="${p.dark}" stroke-width="2.6" stroke-linecap="round" fill="none">${brows}</g>
+          <g stroke="${p.dark}" stroke-width="${isFem ? "2.1" : "2.6"}" stroke-linecap="round" fill="none">${brows}</g>
           <path d="M64.5 77q5.5 5 11 0q-5.5 6.5-11 0z" fill="#1e293b"/>
           <g stroke="#1e293b" stroke-width="2.5" stroke-linecap="round">${mouth}</g>
 
-          <!-- Aksesori Kacamata / Topi -->
           ${has("glasses") ? `<g stroke="#0f172a" stroke-width="2.5" fill="rgba(224,242,254,.25)"><circle cx="53.5" cy="67" r="12.5"/><circle cx="86.5" cy="67" r="12.5"/><path d="M66 67h8"/></g>` : ""}
           ${has("hat") ? `<ellipse cx="70" cy="39" rx="38" ry="9" fill="#8b5a34" stroke="#5e3a1e" stroke-width="2.4"/><path d="M44 38Q48 11 70 14Q92 11 96 38Z" fill="#a46c3f" stroke="#5e3a1e" stroke-width="2.4"/><path d="M45 33Q70 41 95 33" stroke="#2f8a4c" stroke-width="5" fill="none"/>` : ""}
         </g>
@@ -404,10 +410,11 @@ function citySceneSvg() {
     </svg>`;
 }
 
-function avatarHtml(size, mood = "idle", skinOverride = null, eqOverride = null) {
+function avatarHtml(size, mood = "idle", skinOverride = null, eqOverride = null, genderOverride = null) {
   const skin = skinOverride !== null ? skinOverride : (S.u?.skin || 0);
   const eq = eqOverride !== null ? eqOverride : S.eq;
-  return `<div class="av" style="width:${size}px;height:${size * 1.07}px" onclick="tapMascot(this)">${renderFoxSvg(skin, eq, mood)}<div class="bub"></div></div>`;
+  const g = genderOverride !== null ? genderOverride : (S.u?.gender || "m");
+  return `<div class="av" style="width:${size}px;height:${size * 1.07}px" onclick="tapMascot(this)">${renderFoxSvg(skin, eq, mood, g)}<div class="bub"></div></div>`;
 }
 
 function tapMascot(el) {
@@ -470,7 +477,7 @@ function updateShell() {
     $("tx").style.width = `${(S.xp % 300) / 3}%`;
     $("tf").innerHTML = `${ic("flame", 15, true)} ${S.sk.n}`;
     $("tc").innerHTML = `${ic("coin", 15)} ${S.coin}`;
-    $("tav").innerHTML = renderFoxSvg(S.u.skin || 0, S.eq, "idle");
+    $("tav").innerHTML = renderFoxSvg(S.u.skin || 0, S.eq, "idle", S.u.gender || "m");
   }
 
   $("nav").innerHTML = [
@@ -558,12 +565,13 @@ document.addEventListener("keydown", (ev) => {
 });
 
 /* =====================================================================
-6. LOGIN, PENDAFTARAN & ONBOARDING (HASHING + SUPABASE OAUTH)
+6. LOGIN, PENDAFTARAN & ONBOARDING (PILIH GENDER + SUPABASE OAUTH)
    ===================================================================== */
 let authMode = "in";
 let authErr = "";
 let showPw = false;
 let regSkin = 0;
+let regGender = "m";
 
 function togglePwVis(inputId, btn) {
   const el = $(inputId);
@@ -605,9 +613,14 @@ function renderLogin() {
 
   const formUp = `
     <form onsubmit="event.preventDefault();doRegister()">
-      <div class="row" style="justify-content:center;margin-bottom:8px" id="reg-av">${avatarHtml(84, "happy", regSkin, [])}</div>
+      <div class="row" style="justify-content:center;margin-bottom:8px" id="reg-av">${avatarHtml(88, "happy", regSkin, [], regGender)}</div>
+      <div class="row" style="justify-content:center;margin-bottom:8px">
+        ${[["m", "Cowok"], ["f", "Cewek"], ["h", "Berhijab"]].map(([k, l]) =>
+          `<button type="button" class="chp reg-gd ${regGender === k ? "on" : ""}" style="padding:4px 10px;font-size:11.5px" onclick="regGender='${k}';$('reg-av').innerHTML=avatarHtml(88,'happy',regSkin,[],'${k}');document.querySelectorAll('.reg-gd').forEach(b=>b.classList.toggle('on',b.textContent==='${l}'))">${l}</button>`
+        ).join("")}
+      </div>
       <div class="row" style="justify-content:center;margin-bottom:10px">
-        ${SKINS.map((k, i) => `<button type="button" class="chp reg-sk ${regSkin === i ? "on" : ""}" style="padding:4px 10px;font-size:11.5px" onclick="regSkin=${i};$('reg-av').innerHTML=avatarHtml(84,'happy',${i},[]);document.querySelectorAll('.reg-sk').forEach((b,j)=>b.classList.toggle('on',j===${i}))">${k.name}</button>`).join("")}
+        ${SKINS.map((k, i) => `<button type="button" class="chp reg-sk ${regSkin === i ? "on" : ""}" style="padding:4px 10px;font-size:11.5px" onclick="regSkin=${i};$('reg-av').innerHTML=avatarHtml(88,'happy',${i},[],regGender);document.querySelectorAll('.reg-sk').forEach((b,j)=>b.classList.toggle('on',j===${i}))">${k.name}</button>`).join("")}
       </div>
       <div class="f-gap">
         <label class="fld-lbl" for="rn">Nama panggilan</label>
@@ -648,7 +661,7 @@ function renderLogin() {
           <div style="font-size:11.5px;font-weight:900;color:#0f172a;letter-spacing:.14em;text-shadow:0 1px 4px rgba(255,255,255,.85)">LATIHAN CAT SKD &amp; SKB</div>
           <h1 style="font-size:34px;color:#0f172a;margin-top:2px;text-shadow:0 2px 8px rgba(255,255,255,.9)">Siap ASN</h1>
         </div>
-        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(136, "happy", regSkin, [])}</div>
+        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(136, "happy", regSkin, [], regGender)}</div>
       </div>
 
       <div class="card" style="margin-top:14px">
@@ -724,7 +737,8 @@ async function doEmailLogin() {
     ins: rec.ins || "",
     exam: (S.u && S.u.email === rec.email ? S.u.exam : S.cfg.defaultExam) || "",
     target: (S.u && S.u.email === rec.email ? S.u.target : 410) || 410,
-    skin: rec.skin || 0
+    skin: rec.skin || 0,
+    gender: rec.gender || "m"
   };
   applyUserProgress(rec.email);
   tab = rec.status === "rejected" ? "pending" : "home";
@@ -762,6 +776,7 @@ async function doRegister() {
     pos,
     ins,
     skin: regSkin,
+    gender: regGender,
     status: "approved",
     xp: 0,
     coin: 80,
@@ -770,7 +785,7 @@ async function doRegister() {
   S.users.unshift(newUser);
   S.logged = 1;
   S.isAdmin = 0;
-  S.u = { name, email, pos, ins, exam: S.cfg.defaultExam || "", target: 410, skin: regSkin };
+  S.u = { name, email, pos, ins, exam: S.cfg.defaultExam || "", target: 410, skin: regSkin, gender: regGender };
   applyUserProgress(email);
   tab = "home";
   jingle([523, 659, 784]);
@@ -793,15 +808,22 @@ function renderOnboarding() {
     ins: "",
     target: 410,
     exam: "",
-    skin: 0
+    skin: 0,
+    gender: "m"
   };
   window._selectedSkin = u.skin || 0;
+  window._selectedGender = u.gender || "m";
 
   $("app").innerHTML = `
     <div class="card">
       <h1>${editMode ? "Ubah Profil" : "Lengkapi Profil Peserta"}</h1>
       <p class="mu">Data ini menyesuaikan target skor dan materi SKB-mu.</p>
-      <div style="margin:10px auto;display:flex;justify-content:center" id="obav">${avatarHtml(128, "happy", window._selectedSkin, S.eq)}</div>
+      <div style="margin:10px auto;display:flex;justify-content:center" id="obav">${avatarHtml(128, "happy", window._selectedSkin, S.eq, window._selectedGender)}</div>
+      <div class="row" style="justify-content:center;margin-bottom:8px">
+        ${[["m", "Cowok"], ["f", "Cewek"], ["h", "Berhijab"]].map(([k, l]) =>
+          `<button type="button" class="chp gd-btn ${window._selectedGender === k ? "on" : ""}" onclick="selectGender('${k}')">${l}</button>`
+        ).join("")}
+      </div>
       <div class="row" style="justify-content:center;margin-bottom:12px">
         ${SKINS.map((k, i) => `<button type="button" class="chp skin-btn ${window._selectedSkin === i ? "on" : ""}" onclick="selectSkin(${i})">${k.name}</button>`).join("")}
       </div>
@@ -820,9 +842,15 @@ function renderOnboarding() {
     </div>`;
 }
 
+function selectGender(g) {
+  window._selectedGender = g;
+  $("obav").innerHTML = avatarHtml(128, "happy", window._selectedSkin, S.eq, g);
+  document.querySelectorAll(".gd-btn").forEach((b) => b.classList.toggle("on", b.textContent === ({ m: "Cowok", f: "Cewek", h: "Berhijab" }[g])));
+}
+
 function selectSkin(idx) {
   window._selectedSkin = idx;
-  $("obav").innerHTML = avatarHtml(128, "happy", idx, S.eq);
+  $("obav").innerHTML = avatarHtml(128, "happy", idx, S.eq, window._selectedGender);
   document.querySelectorAll(".skin-btn").forEach((b, i) => b.classList.toggle("on", i === idx));
 }
 
@@ -839,7 +867,8 @@ function saveOnboarding() {
     ins,
     exam: $("oe").value || S.cfg.defaultExam || "",
     target: +$("ot").value,
-    skin: window._selectedSkin || 0
+    skin: window._selectedSkin || 0,
+    gender: window._selectedGender || "m"
   };
   if (!S.users) S.users = [];
   const exist = S.users.find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
@@ -851,13 +880,14 @@ function saveOnboarding() {
       pos,
       ins,
       skin: S.u.skin,
+      gender: S.u.gender,
       status: "approved",
       xp: 0,
       coin: 80,
       streak: 0
     });
   } else {
-    exist.name = name; exist.pos = pos; exist.ins = ins; exist.skin = S.u.skin;
+    exist.name = name; exist.pos = pos; exist.ins = ins; exist.skin = S.u.skin; exist.gender = S.u.gender;
     exist.status = exist.status === "rejected" ? "rejected" : "approved";
   }
   tab = "home";
@@ -1427,7 +1457,7 @@ function startCat(kind, stg = null) {
     i: 0,
     a: {},
     d: {},
-    rem: kind === "SKD" ? 6000 : 5400 // 100 menit SKD, 90 menit SKB
+    rem: kind === "SKD" ? 6000 : 5400
   };
   updateShell();
   clearInterval(catTimer);
@@ -1574,6 +1604,7 @@ function renderLiga() {
     return {
       n: u.name + (isMe ? " (Kamu)" : ""),
       sk: u.skin || 0,
+      gd: isMe ? (S.u?.gender || "m") : (u.gender || "m"),
       t: isMe ? S.xp : (u.xp || 0),
       w: isMe ? (S.wm?.xp || 0) : (u.xp || 0),
       me: isMe ? 1 : 0,
@@ -1585,6 +1616,7 @@ function renderLiga() {
     list.push({
       n: S.u.name + " (Kamu)",
       sk: S.u.skin || 0,
+      gd: S.u.gender || "m",
       t: S.xp,
       w: S.wm?.xp || 0,
       me: 1,
@@ -1614,7 +1646,7 @@ function renderLiga() {
         ${[1, 0, 2].filter((i) => list[i]).map((i) => `
           <div>
             <div style="display:flex;justify-content:center">
-              <div class="av" style="width:${i ? 54 : 66}px;height:${(i ? 54 : 66) * 1.07}px" onclick="openLeagueProfile(${i})">${renderFoxSvg(list[i].sk, list[i].eq, i === 0 ? "happy" : "idle")}</div>
+              <div class="av" style="width:${i ? 54 : 66}px;height:${(i ? 54 : 66) * 1.07}px" onclick="openLeagueProfile(${i})">${renderFoxSvg(list[i].sk, list[i].eq, i === 0 ? "happy" : "idle", list[i].gd)}</div>
             </div>
             ${list[i].n.replace(" (Kamu)", "")}
             <div class="bk" style="height:${[76, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div>
@@ -1632,7 +1664,7 @@ function renderLiga() {
 function openLeagueProfile(i) {
   const u = window._leagueList[i];
   openModal(`
-    <div style="display:flex;justify-content:center"><div class="av" style="width:110px;height:118px">${renderFoxSvg(u.sk, u.eq, "happy")}</div></div>
+    <div style="display:flex;justify-content:center"><div class="av" style="width:110px;height:118px">${renderFoxSvg(u.sk, u.eq, "happy", u.gd)}</div></div>
     <h2 style="text-align:center">${u.n}</h2>
     <p class="mu" style="text-align:center;margin-bottom:10px">Total ${u.t.toLocaleString("id-ID")} XP · minggu ini ${u.w} XP</p>
     <button class="btn s w" onclick="closeModal()">Tutup</button>`);
