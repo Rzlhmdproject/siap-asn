@@ -1,0 +1,1744 @@
+/* =====================================================================
+3. STATE, ISOLASI PER USER & HASHING PASSWORD LOKAL
+   ===================================================================== */
+const DEFAULT_USER_PROGRESS = {
+  xp: 0,
+  coin: 80,
+  own: [],
+  eq: [],
+  wr: [],
+  h: {},
+  pw: { ff: 2, tm: 2, dd: 1 },
+  stg: {},
+  hist: [],
+  gm: 0,
+  win: 0,
+  bst: 0,
+  cat: 0,
+  days: [],
+  sk: { l: "", n: 0 },
+  dm: {},
+  wm: {},
+  opt: { snd: 1, timer: 1, rm: 0, th: "auto" }
+};
+
+const DEFAULT_STATE = {
+  logged: 0,
+  u: null,
+  ...JSON.parse(JSON.stringify(DEFAULT_USER_PROGRESS)),
+  isAdmin: 0,
+  users: [],
+  customQ: [],
+  cfg: { maxUsers: 10, announcement: "", defaultExam: "", rewardXp: 30, rewardCoin: 20 }
+};
+
+const PROGRESS_KEYS = Object.keys(DEFAULT_USER_PROGRESS);
+const userStorageKey = (email) => "sa7_user_" + encodeURIComponent(String(email || "").trim().toLowerCase());
+
+function extractProgress(src) {
+  const out = {};
+  PROGRESS_KEYS.forEach((k) => {
+    if (k === "opt") out.opt = { ...DEFAULT_USER_PROGRESS.opt, ...(src.opt || {}) };
+    else if (k === "pw") out.pw = { ...DEFAULT_USER_PROGRESS.pw, ...(src.pw || {}) };
+    else if (k === "sk") out.sk = { ...DEFAULT_USER_PROGRESS.sk, ...(src.sk || {}) };
+    else out[k] = src[k] !== undefined ? JSON.parse(JSON.stringify(src[k])) : JSON.parse(JSON.stringify(DEFAULT_USER_PROGRESS[k]));
+  });
+  return out;
+}
+
+function applyUserProgress(email) {
+  const key = userStorageKey(email);
+  let loaded = null;
+  try { loaded = JSON.parse(localStorage.getItem(key) || "null"); } catch (err) {}
+  const prog = loaded ? extractProgress(loaded) : JSON.parse(JSON.stringify(DEFAULT_USER_PROGRESS));
+  const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === String(email).toLowerCase());
+  if (rec && loaded && rec._resetAt && rec._resetAt !== loaded._resetAt) {
+    prog.xp = 0; prog.coin = 80; prog.sk = { l: "", n: 0 }; prog._resetAt = rec._resetAt;
+  } else if (rec && !loaded) {
+    prog.xp = Number(rec.xp) || 0;
+    prog.coin = rec.coin !== undefined ? Number(rec.coin) : 80;
+    prog.sk = { l: "", n: Number(rec.streak) || 0 };
+  }
+  PROGRESS_KEYS.forEach((k) => { S[k] = prog[k]; });
+  S._resetAt = prog._resetAt || null;
+}
+
+function syncActiveUserToDirectory() {
+  if (!S.u || !S.u.email || S.isAdmin) return;
+  const email = S.u.email.toLowerCase();
+  if (!Array.isArray(S.users)) S.users = [];
+  const rec = S.users.find((x) => x.email && x.email.toLowerCase() === email);
+  if (rec) {
+    rec.xp = S.xp;
+    rec.coin = S.coin;
+    rec.streak = S.sk?.n || 0;
+    rec.name = S.u.name || rec.name;
+    rec.pos = S.u.pos || rec.pos;
+    rec.ins = S.u.ins || rec.ins;
+    rec.skin = S.u.skin || 0;
+  }
+}
+
+async function hashPassword(plain) {
+  const text = "siapasn_salt_v5:" + String(plain || "");
+  try {
+    if (window.crypto && window.crypto.subtle) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return "sha256:" + [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+  } catch (err) {}
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return "fnv:" + (h >>> 0).toString(16);
+}
+
+async function verifyPassword(inputPass, storedHashOrPlain) {
+  if (!storedHashOrPlain) return true;
+  if (storedHashOrPlain.startsWith("sha256:") || storedHashOrPlain.startsWith("fnv:")) {
+    return (await hashPassword(inputPass)) === storedHashOrPlain;
+  }
+  return storedHashOrPlain === inputPass;
+}
+
+let S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+try {
+  const saved = JSON.parse(localStorage.getItem("sa7") || "{}");
+  S = { ...S, ...saved, opt: { ...DEFAULT_STATE.opt, ...(saved.opt || {}) } };
+} catch (err) {
+  console.warn("Gagal membaca localStorage:", err);
+}
+
+const saveState = () => {
+  try {
+    syncActiveUserToDirectory();
+    if (S.u && S.u.email && !S.isAdmin) {
+      const prog = extractProgress(S);
+      if (S._resetAt) prog._resetAt = S._resetAt;
+      localStorage.setItem(userStorageKey(S.u.email), JSON.stringify(prog));
+    }
+    localStorage.setItem("sa7", JSON.stringify(S));
+  } catch (err) {}
+};
+
+const $ = (id) => document.getElementById(id);
+const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const getLevel = () => Math.floor(S.xp / 300) + 1;
+const getTier = () => TIERS[Math.min(TIERS.length - 1, Math.floor((getLevel() - 1) / 3))];
+const todayStr = () => new Date().toDateString();
+const weekKey = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toDateString();
+};
+
+function resetTimersIfNeeded() {
+  if (!S.dm || S.dm.d !== todayStr()) S.dm = { d: todayStr(), a: 0, s: 0, g: 0, c: [0, 0, 0] };
+  if (!S.wm || S.wm.k !== weekKey()) S.wm = { k: weekKey(), xp: 0, cat: 0, c: [0, 0] };
+  if (S.sk.l !== todayStr()) {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    S.sk.n = S.sk.l === y.toDateString() ? S.sk.n + 1 : 1;
+    S.sk.l = todayStr();
+  }
+  if (!S.days.includes(todayStr())) S.days.push(todayStr());
+  S.days = S.days.slice(-14);
+}
+
+let tab = "home";
+let G = null;
+let C = null;
+let topic = "ALL";
+let track = "SKD";
+let ligaMode = "w";
+let editMode = false;
+let catTimer = null;
+let audioCtx = null;
+let avatarUid = 0;
+
+let adminTab = "users";
+let adminQFilter = "ALL";
+let lastBugReport = null;
+const getAllQuestions = () => [...QUESTIONS, ...(S.customQ || [])];
+
+function beep(freq, dur = 0.12, type = "sine") {
+  if (!S.opt.snd) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    g.gain.value = 0.07;
+    o.start();
+    o.stop(audioCtx.currentTime + dur);
+  } catch (err) {}
+}
+
+const jingle = (notes) => notes.forEach((f, i) => setTimeout(() => beep(f, 0.14), i * 110));
+
+function toast(msg) {
+  const el = $("tt");
+  el.textContent = msg;
+  el.classList.remove("hid");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add("hid"), 2300);
+}
+
+function confetti() {
+  const em = ["🎉", "⭐", "✨", "🍃", "🪙"];
+  for (let i = 0; i < 24; i++) {
+    const s = document.createElement("span");
+    s.className = "cf";
+    s.textContent = em[i % em.length];
+    s.style.left = Math.random() * 96 + "%";
+    s.style.animationDelay = Math.random() * 0.5 + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 2400);
+  }
+}
+
+function addXP(amount) {
+  const before = getLevel();
+  S.xp += amount;
+  S.wm.xp = (S.wm.xp || 0) + amount;
+  if (getLevel() > before) {
+    confetti();
+    jingle([523, 659, 784, 1047]);
+    toast("Naik ke Level " + getLevel() + " · " + getTier());
+  }
+}
+
+/* =====================================================================
+4. MASKOT RUBI (INTERAKTIF & EYE TRACKING)
+   ===================================================================== */
+function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle") {
+  const p = SKINS[skinIdx] || SKINS[0];
+  const gid = "fg" + (++avatarUid);
+  const has = (x) => eq.includes(x);
+
+  const brows = {
+    idle: `<path d="M45 54Q54 49 63 54M77 54Q86 49 95 54"/>`,
+    happy: `<path d="M45 52Q54 46 63 52M77 52Q86 46 95 52"/>`,
+    sad: `<path d="M45 51L63 56M95 51L77 56"/>`
+  }[mood] || "";
+
+  const mouth = {
+    idle: `<path d="M62 85Q70 91 78 85" fill="none"/>`,
+    happy: `<path d="M60 84Q70 99 80 84Z" fill="#8a2f2a"/>`,
+    sad: `<path d="M62 91Q70 84 78 91" fill="none"/>`
+  }[mood] || "";
+
+  return `
+    <svg viewBox="0 0 140 150">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${p.body}"/>
+          <stop offset="1" stop-color="${p.dark}" stop-opacity=".85"/>
+        </linearGradient>
+        <pattern id="${gid}_kp" width="12" height="12" patternUnits="userSpaceOnUse">
+          <rect width="12" height="12" fill="#2563a8"/>
+          <path d="M6 1L11 6L6 11L1 6Z" fill="none" stroke="#dbeafe" stroke-width="1.15" opacity=".9"/>
+          <circle cx="6" cy="6" r="1.5" fill="#93c5fd"/>
+          <circle cx="0" cy="0" r="1.2" fill="#1b3a66"/>
+          <circle cx="12" cy="0" r="1.2" fill="#1b3a66"/>
+          <circle cx="0" cy="12" r="1.2" fill="#1b3a66"/>
+          <circle cx="12" cy="12" r="1.2" fill="#1b3a66"/>
+        </pattern>
+      </defs>
+      <ellipse cx="70" cy="142" rx="34" ry="5" fill="rgba(0,0,0,.14)"/>
+      ${has("aura") ? `<g fill="#f6b93b"><path d="M16 38l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M122 24l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z"/></g>` : ""}
+      <g class="bd">
+        ${has("cape") ? `<path d="M46 98Q70 152 94 98L106 142Q70 154 34 142Z" fill="#2f4a9c" stroke="#1d2f6b" stroke-width="2"/>` : ""}
+        <g class="tl">
+          <path d="M96 114Q140 112 132 64Q116 70 104 98Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M130 66Q138 74 133 88Q122 90 119 84Q127 80 130 66Z" fill="#fff"/>
+        </g>
+        <ellipse cx="56" cy="136" rx="11" ry="5.5" fill="#172033"/>
+        <ellipse cx="84" cy="136" rx="11" ry="5.5" fill="#172033"/>
+        <path d="M44 96 Q70 104 96 96 L99 124 Q98 131 90 132 L50 132 Q42 131 41 124 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M45 98 L34 116 Q37 123 45 121 L50 108 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M95 98 L106 116 Q103 123 95 121 L90 108 Z" fill="url(#${gid}_kp)" stroke="#16355c" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="38" cy="119" r="5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.6"/>
+        <circle cx="102" cy="119" r="5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.6"/>
+        <rect x="66.5" y="100" width="7" height="31" rx="2" fill="#1d4478" stroke="#16355c" stroke-width="1"/>
+        <circle cx="70" cy="107" r="1.4" fill="#e0edff"/>
+        <circle cx="70" cy="114.5" r="1.4" fill="#e0edff"/>
+        <circle cx="70" cy="122" r="1.4" fill="#e0edff"/>
+        <path d="M51 95 L70 104 L62 109 L48 100 Z" fill="#16355c" stroke="#0f2542" stroke-width="1"/>
+        <path d="M89 95 L70 104 L78 109 L92 100 Z" fill="#16355c" stroke="#0f2542" stroke-width="1"/>
+        <circle cx="81" cy="112" r="3.4" fill="#f6b93b" stroke="#a86d0a" stroke-width="1"/>
+        <circle cx="81" cy="112" r="1.2" fill="#16355c"/>
+        <rect x="52" y="110.5" width="11" height="3.6" rx="1" fill="#172033" stroke="#e2e8f0" stroke-width="0.6"/>
+        <g class="hd">
+          <g class="er">
+            <path d="M37 58L26 14L62 38Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M40 48L34 27L52 38Z" fill="#f4aaa0"/>
+          </g>
+          <g class="er" style="animation-delay:2s">
+            <path d="M103 58L114 14L78 38Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M100 48L106 27L88 38Z" fill="#f4aaa0"/>
+          </g>
+          <ellipse cx="70" cy="68" rx="37" ry="31" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5"/>
+          <path d="M33 72Q50 60 70 76Q90 60 107 72Q100 98 70 98Q40 98 33 72Z" fill="${p.belly}"/>
+          <circle cx="47" cy="81" r="5.5" fill="#ff8f7c" opacity=".45"/>
+          <circle cx="93" cy="81" r="5.5" fill="#ff8f7c" opacity=".45"/>
+          <g class="bk2">
+            <ellipse cx="54" cy="68" rx="8.5" ry="10" fill="#fff" stroke="${p.dark}" stroke-width="1.5"/>
+            <ellipse cx="86" cy="68" rx="8.5" ry="10" fill="#fff" stroke="${p.dark}" stroke-width="1.5"/>
+            <g class="pu">
+              <circle cx="55" cy="69" r="5.5" fill="#1b2430"/>
+              <circle cx="87" cy="69" r="5.5" fill="#1b2430"/>
+              <circle cx="57" cy="66.5" r="1.9" fill="#fff"/>
+              <circle cx="89" cy="66.5" r="1.9" fill="#fff"/>
+            </g>
+          </g>
+          <g stroke="${p.dark}" stroke-width="2.6" stroke-linecap="round" fill="none">${brows}</g>
+          <path d="M65 78q5 5 10 0q-5 6-10 0z" fill="#2b211a"/>
+          <g stroke="#2b211a" stroke-width="2.6" stroke-linecap="round">${mouth}</g>
+          ${has("glasses") ? `<g stroke="#1b2430" stroke-width="2.4" fill="rgba(255,255,255,.2)"><circle cx="54" cy="68" r="12"/><circle cx="86" cy="68" r="12"/><path d="M66 68h8"/></g>` : ""}
+          ${has("hat") ? `<ellipse cx="70" cy="40" rx="38" ry="9" fill="#8b5a34" stroke="#5e3a1e" stroke-width="2.5"/><path d="M44 39Q48 12 70 15Q92 12 96 39Z" fill="#a46c3f" stroke="#5e3a1e" stroke-width="2.5"/><path d="M45 34Q70 42 95 34" stroke="#2f8a4c" stroke-width="5" fill="none"/>` : ""}
+        </g>
+      </g>
+    </svg>`;
+}
+
+function avatarHtml(size, mood = "idle", skinOverride = null, eqOverride = null) {
+  const skin = skinOverride !== null ? skinOverride : (S.u?.skin || 0);
+  const eq = eqOverride !== null ? eqOverride : S.eq;
+  return `<div class="av" style="width:${size}px;height:${size * 1.07}px" onclick="tapMascot(this)">${renderFoxSvg(skin, eq, mood)}<div class="bub"></div></div>`;
+}
+
+function tapMascot(el) {
+  const b = el.querySelector(".bub");
+  if (!b) return;
+  b.textContent = pick(TIPS);
+  b.classList.add("on");
+  const cls = pick(["j", "sp"]);
+  el.classList.remove("j", "sp");
+  void el.offsetWidth;
+  el.classList.add(cls);
+  beep(700 + Math.random() * 300, 0.09, "triangle");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => {
+    b.classList.remove("on");
+    el.classList.remove("j", "sp");
+  }, 1800);
+}
+
+let _ptrFrame = 0;
+if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+  document.addEventListener("pointermove", (ev) => {
+    if (_ptrFrame) return;
+    _ptrFrame = 1;
+    requestAnimationFrame(() => {
+      _ptrFrame = 0;
+      document.querySelectorAll(".av svg").forEach((svg) => {
+        const r = svg.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return;
+        const dx = ev.clientX - (r.left + r.width / 2);
+        const dy = ev.clientY - (r.top + r.height * 0.45);
+        const d = Math.hypot(dx, dy) || 1;
+        const m = Math.min(3.2, d / 40);
+        svg.style.setProperty("--ex", (dx / d) * m + "px");
+        svg.style.setProperty("--ey", (dy / d) * m + "px");
+      });
+    });
+  });
+}
+
+/* =====================================================================
+5. SHELL, NAVIGASI & MODAL
+   ===================================================================== */
+function applyTheme() {
+  const mode = S.opt.th;
+  const root = document.documentElement;
+  if (mode === "auto") root.removeAttribute("data-theme");
+  else root.dataset.theme = mode;
+  document.body.classList.toggle("rm", !!S.opt.rm);
+}
+
+function updateShell() {
+  const showNav = S.logged && !S.isAdmin && S.u && !G && !C && !["login", "onb", "set", "pending", "admin"].includes(tab);
+  $("top").classList.toggle("hid", !(S.logged && !S.isAdmin && S.u) || !!G || !!C || ["login", "pending", "admin"].includes(tab));
+  $("nav").classList.toggle("hid", !showNav);
+
+  if (S.u) {
+    $("tn").textContent = S.u.name;
+    $("tl").textContent = `Lv ${getLevel()} · ${getTier()}`;
+    $("tx").style.width = `${(S.xp % 300) / 3}%`;
+    $("tf").innerHTML = `${ic("flame", 15, true)} ${S.sk.n}`;
+    $("tc").innerHTML = `${ic("coin", 15)} ${S.coin}`;
+    $("tav").innerHTML = renderFoxSvg(S.u.skin || 0, S.eq, "idle");
+  }
+
+  $("nav").innerHTML = [
+    ["home", "home", "Beranda"],
+    ["misi", "map", "Misi"],
+    ["arena", "play", "Arena"],
+    ["liga", "trophy", "Liga"],
+    ["prof", "user", "Profil"]
+  ]
+    .map(([k, ico, label]) => `<button class="${tab === k ? "on" : ""}" onclick="go('${k}')">${ic(ico, 24)}${label}</button>`)
+    .join("");
+}
+
+function go(nextTab) {
+  if (G && G.tm) clearInterval(G.tm);
+  clearInterval(catTimer);
+  tab = nextTab;
+  G = null;
+  C = null;
+  editMode = false;
+  closeModal();
+  render();
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  applyTheme();
+  resetTimersIfNeeded();
+  saveState();
+
+  if (!S.logged && tab !== "login") tab = "login";
+  if (S.isAdmin && tab !== "admin") tab = "admin";
+  if (S.logged && !S.isAdmin && !S.u && tab !== "onb") tab = "onb";
+  if (S.logged && !S.isAdmin && S.u && !["onb", "pending", "login"].includes(tab)) {
+    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === S.u.email.toLowerCase());
+    if (rec && rec.status !== "approved") tab = "pending";
+  }
+  updateShell();
+
+  const screens = {
+    login: renderLogin,
+    onb: renderOnboarding,
+    pending: renderPending,
+    admin: renderAdmin,
+    home: renderHome,
+    misi: renderMisi,
+    arena: renderArena,
+    liga: renderLiga,
+    prof: renderProfile,
+    set: renderSettings
+  };
+  (screens[tab] || renderHome)();
+}
+
+function closeModal() {
+  const m = $("md");
+  if (m) m.remove();
+}
+
+function openModal(html) {
+  closeModal();
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<div id="md" onclick="if(event.target===this)closeModal()"><div class="card pop">${html}</div></div>`
+  );
+}
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { closeModal(); return; }
+  if (ev.target && ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)) return;
+  if (C) {
+    const idx = ["A", "B", "C", "D", "E"].indexOf(ev.key.toUpperCase());
+    if (idx >= 0 && C.qs[C.i].o[idx]) { C.a[C.i] = idx; drawCat(); }
+    else if (ev.key === "ArrowRight" && C.i < C.qs.length - 1) { C.i++; drawCat(); }
+    else if (ev.key === "ArrowLeft" && C.i > 0) { C.i--; drawCat(); }
+    else if (ev.key.toUpperCase() === "R") { C.d[C.i] = !C.d[C.i]; drawCat(); }
+  } else if (G && !G.done) {
+    const n = Number(ev.key);
+    if (n >= 1 && n <= 5 && !G.hid.includes(n - 1) && G.qs[G.i].o[n - 1]) answerArena(n - 1);
+  } else if (G && G.done && (ev.key === "Enter" || ev.key === " ")) {
+    ev.preventDefault();
+    if (G.i >= G.qs.length - 1) finishArena();
+    else { G.i++; nextArenaQuestion(); }
+  }
+});
+
+/* =====================================================================
+6. LOGIN, PENDAFTARAN & ONBOARDING (HASHING + ISOLASI PER USER)
+   ===================================================================== */
+let authMode = "in";
+let authErr = "";
+let showPw = false;
+let regSkin = 0;
+
+function togglePwVis(inputId, btn) {
+  const el = $(inputId);
+  if (!el) return;
+  showPw = !showPw;
+  el.type = showPw ? "text" : "password";
+  btn.textContent = showPw ? "Tutup" : "Lihat";
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  authErr = "";
+  renderLogin();
+}
+
+function renderLogin() {
+  const approvedCnt = (S.users || []).filter((x) => x.status === "approved").length;
+  const maxU = (S.cfg && S.cfg.maxUsers) || 10;
+
+  const googleIcon = `<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#fff" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.5z"/><path fill="#fff" fill-opacity=".85" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.9v2.7A10 10 0 0 0 12 22z"/><path fill="#fff" fill-opacity=".7" d="M6.3 13.8a6 6 0 0 1 0-3.6V7.5H2.9a10 10 0 0 0 0 9l3.4-2.7z"/><path fill="#fff" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 2.9 7.5l3.4 2.7C7.1 7.8 9.4 6 12 6z"/></svg>`;
+
+  const formIn = `
+    <form onsubmit="event.preventDefault();doEmailLogin()">
+      <div class="f-gap">
+        <label class="fld-lbl" for="le">Email</label>
+        <input class="in" id="le" type="email" autocomplete="email" placeholder="nama@email.com" style="margin-bottom:0" />
+      </div>
+      <div class="f-gap">
+        <div class="row sb" style="margin-bottom:4px">
+          <label class="fld-lbl" for="lp" style="margin:0">Kata sandi</label>
+          <button type="button" class="mu" style="font-size:11px;color:var(--gr)" onclick="openForgotModal()">Lupa sandi?</button>
+        </div>
+        <div class="pw-wrap">
+          <input class="in" id="lp" type="${showPw ? "text" : "password"}" autocomplete="current-password" placeholder="Minimal 6 karakter" />
+          <button type="button" class="pw-eye" onclick="togglePwVis('lp',this)">${showPw ? "Tutup" : "Lihat"}</button>
+        </div>
+      </div>
+      <button type="submit" class="btn w" style="margin-top:4px">Masuk</button>
+    </form>
+    <div class="divider">atau</div>
+    <button type="button" class="btn s w" onclick="doGoogleDemo()">${googleIcon.replace(/#fff/g, "#2f8a4c")} Masuk dengan Google</button>`;
+
+  const formUp = `
+    <form onsubmit="event.preventDefault();doRegister()">
+      <div class="row" style="justify-content:center;margin-bottom:8px" id="reg-av">${avatarHtml(84, "happy", regSkin, [])}</div>
+      <div class="row" style="justify-content:center;margin-bottom:10px">
+        ${SKINS.map((k, i) => `<button type="button" class="chp reg-sk ${regSkin === i ? "on" : ""}" style="padding:4px 10px;font-size:11.5px" onclick="regSkin=${i};$('reg-av').innerHTML=avatarHtml(84,'happy',${i},[]);document.querySelectorAll('.reg-sk').forEach((b,j)=>b.classList.toggle('on',j===${i}))">${k.name}</button>`).join("")}
+      </div>
+      <div class="f-gap">
+        <label class="fld-lbl" for="rn">Nama panggilan</label>
+        <input class="in" id="rn" maxlength="24" placeholder="Contoh: Rizal" style="margin-bottom:0" />
+      </div>
+      <div class="g2 f-gap">
+        <div>
+          <label class="fld-lbl" for="rp">Jabatan CPNS</label>
+          <input class="in" id="rp" placeholder="Analis SDMA" style="margin-bottom:0" />
+        </div>
+        <div>
+          <label class="fld-lbl" for="ri">Instansi / K/L</label>
+          <input class="in" id="ri" placeholder="Badan Gizi Nasional" style="margin-bottom:0" />
+        </div>
+      </div>
+      <div class="f-gap">
+        <label class="fld-lbl" for="re">Email</label>
+        <input class="in" id="re" type="email" autocomplete="email" placeholder="nama@email.com" style="margin-bottom:0" />
+      </div>
+      <div class="g2 f-gap">
+        <div>
+          <label class="fld-lbl" for="rp1">Kata sandi</label>
+          <input class="in" id="rp1" type="password" placeholder="Min. 6 karakter" style="margin-bottom:0" />
+        </div>
+        <div>
+          <label class="fld-lbl" for="rp2">Ulangi sandi</label>
+          <input class="in" id="rp2" type="password" placeholder="Sama persis" style="margin-bottom:0" />
+        </div>
+      </div>
+      <button type="submit" class="btn w" style="margin-top:4px">Ajukan Pendaftaran →</button>
+      <p class="mu" style="text-align:center;margin-top:8px;font-size:11.5px">Slot tersedia: <b>${Math.max(0, maxU - approvedCnt)}</b> dari ${maxU} · Perlu persetujuan Admin</p>
+    </form>`;
+
+  $("app").innerHTML = `
+    <div class="auth-shell">
+      <div class="scene" style="height:295px">
+        <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%">
+          <circle cx="330" cy="56" r="26" fill="#ffd966"/>
+          <path d="M0 190Q90 135 200 184T400 165V300H0Z" fill="#a8cf9f"/>
+          <path d="M0 228Q120 182 250 224T400 206V300H0Z" fill="#6fae71"/>
+          <path d="M0 264Q150 232 300 262T400 250V300H0Z" fill="#2f8a4c"/>
+          <g fill="#fff" opacity=".9">
+            <ellipse cx="80" cy="52" rx="30" ry="10"/>
+            <ellipse cx="105" cy="45" rx="20" ry="9"/>
+            <ellipse cx="250" cy="84" rx="26" ry="8"/>
+          </g>
+        </svg>
+        <div style="position:absolute;left:0;right:0;top:14px;text-align:center">
+          <div style="font-size:11.5px;font-weight:900;color:#1c5d33;letter-spacing:.14em">LATIHAN CAT SKD &amp; SKB</div>
+          <h1 style="font-size:34px;color:#143a24;margin-top:2px">Siap ASN</h1>
+        </div>
+        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(134, "happy", regSkin, [])}</div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab ${authMode === "in" ? "on" : ""}" onclick="setAuthMode('in')">Masuk</button>
+          <button type="button" class="auth-tab ${authMode === "up" ? "on" : ""}" onclick="setAuthMode('up')">Daftar Baru</button>
+        </div>
+        ${authErr ? `<div class="err-box">${authErr}</div>` : ""}
+        ${authMode === "in" ? formIn : formUp}
+      </div>
+    </div>`;
+}
+
+function openForgotModal() {
+  openModal(`
+    <h2>Lupa Kata Sandi?</h2>
+    <p class="mu" style="margin-bottom:12px">Pada mode demo lokal, silakan hubungi Admin untuk mereset atau hapus data di browser. Pada versi online (Supabase), link reset akan dikirim otomatis ke email terdaftar.</p>
+    <button class="btn w" onclick="closeModal()">Mengerti</button>`);
+}
+
+function doGoogleDemo() {
+  authErr = "";
+  S.isAdmin = 0;
+  const email = "google.user@gmail.com";
+  let rec = (S.users || []).find((x) => x.email === email);
+  if (!rec) {
+    rec = { id: "u" + Date.now(), name: "Pengguna Google", email, pos: "", ins: "", status: "approved", xp: 0, coin: 80, streak: 0, skin: 0 };
+    if (!S.users) S.users = [];
+    S.users.push(rec);
+  }
+  S.logged = 1;
+  S.u = S.u && S.u.email === email ? S.u : { name: rec.name, email, pos: rec.pos || "", ins: rec.ins || "", exam: S.cfg.defaultExam || "", target: 410, skin: rec.skin || 0 };
+  applyUserProgress(email);
+  tab = rec.pos ? (rec.status === "approved" ? "home" : "pending") : "onb";
+  toast("Masuk dengan Google");
+  render();
+}
+
+async function doEmailLogin() {
+  const email = $("le").value.trim().toLowerCase();
+  const pass = $("lp").value;
+  if (!/.+@.+\..+/.test(email)) { authErr = "Format email belum benar."; return renderLogin(); }
+  if (pass.length < 6) { authErr = "Kata sandi minimal 6 karakter."; return renderLogin(); }
+
+  if (email === "admin@siapasn.id" && pass === "admin123") {
+    authErr = "";
+    S.logged = 1;
+    S.isAdmin = 1;
+    tab = "admin";
+    toast("Masuk sebagai Admin");
+    render();
+    return;
+  }
+
+  const rec = (S.users || []).find((x) => x.email.toLowerCase() === email);
+  if (!rec) {
+    authErr = "Email belum terdaftar. Silakan pindah ke tab Daftar Baru.";
+    return renderLogin();
+  }
+  const okPass = await verifyPassword(pass, rec.pass);
+  if (!okPass) {
+    authErr = "Kata sandi tidak sesuai.";
+    return renderLogin();
+  }
+  if (rec.pass && !rec.pass.startsWith("sha256:") && !rec.pass.startsWith("fnv:")) {
+    rec.pass = await hashPassword(pass);
+  }
+
+  authErr = "";
+  S.isAdmin = 0;
+  S.logged = 1;
+  S.u = {
+    name: rec.name,
+    email: rec.email,
+    pos: rec.pos || "",
+    ins: rec.ins || "",
+    exam: (S.u && S.u.email === rec.email ? S.u.exam : S.cfg.defaultExam) || "",
+    target: (S.u && S.u.email === rec.email ? S.u.target : 410) || 410,
+    skin: rec.skin || 0
+  };
+  applyUserProgress(rec.email);
+  tab = rec.status === "approved" ? "home" : "pending";
+  toast(rec.status === "approved" ? `Selamat datang kembali, ${rec.name}!` : "Akun sedang menunggu persetujuan Admin.");
+  render();
+}
+
+async function doRegister() {
+  const name = $("rn").value.trim();
+  const pos = $("rp").value.trim();
+  const ins = $("ri").value.trim();
+  const email = $("re").value.trim().toLowerCase();
+  const p1 = $("rp1").value;
+  const p2 = $("rp2").value;
+
+  if (name.length < 2) { authErr = "Nama panggilan minimal 2 karakter."; return renderLogin(); }
+  if (!pos || !ins) { authErr = "Jabatan CPNS dan Instansi/Kementerian wajib diisi."; return renderLogin(); }
+  if (!/.+@.+\..+/.test(email)) { authErr = "Format email belum benar."; return renderLogin(); }
+  if (email === "admin@siapasn.id") { authErr = "Email ini tidak dapat digunakan."; return renderLogin(); }
+  if (p1.length < 6) { authErr = "Kata sandi minimal 6 karakter."; return renderLogin(); }
+  if (p1 !== p2) { authErr = "Konfirmasi kata sandi tidak cocok."; return renderLogin(); }
+  if ((S.users || []).some((x) => x.email.toLowerCase() === email)) {
+    authErr = "Email sudah terdaftar. Silakan masuk di tab Masuk.";
+    return renderLogin();
+  }
+
+  authErr = "";
+  if (!S.users) S.users = [];
+  const hashed = await hashPassword(p1);
+  const newUser = {
+    id: "u" + Date.now(),
+    name,
+    email,
+    pass: hashed,
+    pos,
+    ins,
+    skin: regSkin,
+    status: "pending",
+    xp: 0,
+    coin: 80,
+    streak: 0
+  };
+  S.users.unshift(newUser);
+  S.logged = 1;
+  S.isAdmin = 0;
+  S.u = { name, email, pos, ins, exam: S.cfg.defaultExam || "", target: 410, skin: regSkin };
+  applyUserProgress(email);
+  tab = "pending";
+  jingle([523, 659, 784]);
+  toast("Pendaftaran dikirim! Menunggu persetujuan Admin.");
+  render();
+}
+
+function targetBreakdown(t) {
+  const r = t / 550;
+  const tw = Math.max(PG.TWK, Math.round(150 * r));
+  const ti = Math.max(PG.TIU, Math.round(175 * r));
+  const tk = Math.max(PG.TKP, t - tw - ti > 0 ? Math.min(225, t - tw - ti) : PG.TKP);
+  return `Rencana skor: TWK <b>${tw}</b> (${Math.ceil(tw / 5)}/30 benar), TIU <b>${ti}</b> (${Math.ceil(ti / 5)}/35 benar), TKP <b>${tk}</b> (rata-rata ${(tk / 45).toFixed(1)}/soal).`;
+}
+
+function renderOnboarding() {
+  const u = S.u || {
+    name: S._pendingName && S._pendingName !== "Pengguna Google" ? S._pendingName : "",
+    pos: "",
+    ins: "",
+    target: 410,
+    exam: "",
+    skin: 0
+  };
+  window._selectedSkin = u.skin || 0;
+
+  $("app").innerHTML = `
+    <div class="card">
+      <h1>${editMode ? "Ubah Profil" : "Buat Karakter Petualang"}</h1>
+      <p class="mu">Data ini menyesuaikan target skor dan materi SKB-mu.</p>
+      <div style="margin:10px auto;display:flex;justify-content:center" id="obav">${avatarHtml(128, "happy", window._selectedSkin, S.eq)}</div>
+      <div class="row" style="justify-content:center;margin-bottom:12px">
+        ${SKINS.map((k, i) => `<button type="button" class="chp skin-btn ${window._selectedSkin === i ? "on" : ""}" onclick="selectSkin(${i})">${k.name}</button>`).join("")}
+      </div>
+      <input class="in" id="on" placeholder="Nama panggilan" value="${u.name}" />
+      <input class="in" id="op" placeholder="Jabatan yang dilamar" value="${u.pos}" />
+      <input class="in" id="oi" placeholder="Instansi / Kementerian" value="${u.ins}" />
+      <label class="mu">Tanggal ujian SKD (opsional)</label>
+      <input class="in" id="oe" type="date" value="${u.exam}" />
+      <div class="row sb"><b>Target skor SKD</b><b id="otv" style="color:var(--gr)">${u.target}</b></div>
+      <input type="range" id="ot" min="311" max="550" value="${u.target}" style="width:100%;margin:6px 0" oninput="$('otv').textContent=this.value;$('otd').innerHTML=targetBreakdown(+this.value)" />
+      <div class="fb" id="otd">${targetBreakdown(u.target)}</div>
+      <div class="row" style="margin-top:12px">
+        ${editMode ? `<button class="btn s" onclick="go('set')">Batal</button>` : ""}
+        <button class="btn" style="flex:1" onclick="saveOnboarding()">${editMode ? "Simpan Perubahan" : "Mulai Petualangan →"}</button>
+      </div>
+    </div>`;
+}
+
+function selectSkin(idx) {
+  window._selectedSkin = idx;
+  $("obav").innerHTML = avatarHtml(128, "happy", idx, S.eq);
+  document.querySelectorAll(".skin-btn").forEach((b, i) => b.classList.toggle("on", i === idx));
+}
+
+function saveOnboarding() {
+  const name = $("on").value.trim();
+  if (!name) return toast("Isi nama panggilan dulu");
+  const email = (S.u && S.u.email) || S._pendingEmail || `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@gmail.com`;
+  const pos = $("op").value.trim();
+  const ins = $("oi").value.trim();
+  S.u = {
+    name,
+    email,
+    pos,
+    ins,
+    exam: $("oe").value || S.cfg.defaultExam || "",
+    target: +$("ot").value,
+    skin: window._selectedSkin || 0
+  };
+  if (!editMode) {
+    if (!S.users) S.users = [];
+    const exist = S.users.find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
+    if (!exist) {
+      S.users.unshift({
+        id: "u" + Date.now(),
+        name,
+        email,
+        pos,
+        ins,
+        skin: S.u.skin,
+        status: "pending",
+        xp: 0,
+        coin: 80,
+        streak: 0
+      });
+    } else {
+      exist.name = name; exist.pos = pos; exist.ins = ins; exist.skin = S.u.skin;
+    }
+    tab = exist && exist.status === "approved" ? "home" : "pending";
+    toast(tab === "home" ? "Profil lengkap!" : "Pengajuan dikirim, menunggu persetujuan Admin.");
+  } else {
+    const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
+    if (rec) { rec.name = name; rec.pos = pos; rec.ins = ins; rec.skin = S.u.skin; }
+    tab = "home";
+    toast("Profil diperbarui!");
+  }
+  editMode = false;
+  jingle([523, 659, 784]);
+  render();
+}
+
+/* =====================================================================
+7. BERANDA
+   ===================================================================== */
+const getBestSkd = () => {
+  const h = S.hist.filter((x) => x.k === "SKD");
+  return h.length ? h.reduce((a, b) => (b.tot > a.tot ? b : a)) : null;
+};
+
+function progressRing(pct, color, text, sub) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return `
+    <svg viewBox="0 0 130 130" width="130" height="130">
+      <circle cx="65" cy="65" r="${r}" fill="none" stroke="var(--s2)" stroke-width="13"/>
+      <circle cx="65" cy="65" r="${r}" fill="none" stroke="${color}" stroke-width="13" stroke-linecap="round"
+              stroke-dasharray="${c * Math.min(1, pct)} ${c}" transform="rotate(-90 65 65)" style="transition:stroke-dasharray .8s"/>
+      <text x="65" y="64" text-anchor="middle" font-size="26" font-weight="900" fill="var(--tx)">${text}</text>
+      <text x="65" y="82" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--mu)">${sub}</text>
+    </svg>`;
+}
+
+function daysLeftText() {
+  if (!S.u.exam) return "";
+  const d = Math.ceil((new Date(S.u.exam) - new Date(todayStr())) / 864e5);
+  return d >= 0 ? `${d} hari menuju ujian` : "Tanggal ujian sudah lewat";
+}
+
+const DAILY_MISSIONS = [
+  { t: "Jawab 10 soal", g: 10, v: () => S.dm.a, r: [30, 20] },
+  { t: "Raih streak 5 di Arena", g: 1, v: () => S.dm.s, r: [40, 25] },
+  { t: "Selesaikan 1 game", g: 1, v: () => S.dm.g, r: [30, 20] }
+];
+
+const WEEKLY_MISSIONS = [
+  { t: "Kumpulkan 500 XP minggu ini", g: 500, v: () => S.wm.xp, r: [150, 80] },
+  { t: "Selesaikan 1 simulasi CAT", g: 1, v: () => S.wm.cat, r: [120, 60] }
+];
+
+function renderMissionCard(list, key, label) {
+  return `
+    <div class="card">
+      <h2>${label}</h2>
+      ${list.map((m, i) => {
+        const v = Math.min(m.g, m.v());
+        const ok = v >= m.g;
+        const claimed = S[key].c[i];
+        return `
+          <div style="margin-bottom:11px">
+            <div class="row sb nw">
+              <b style="font-size:13.5px">${m.t}</b>
+              ${claimed
+                ? `<span class="chip">Diklaim</span>`
+                : ok
+                  ? `<button class="btn g sm" onclick="claimMission('${key}',${i})">+${m.r[0]} XP · +${m.r[1]}</button>`
+                  : `<span class="mu">${v}/${m.g}</span>`}
+            </div>
+            <div class="bar" style="margin-top:5px"><i style="width:${(v / m.g) * 100}%;background:var(--go)"></i></div>
+          </div>`;
+      }).join("")}
+    </div>`;
+}
+
+function claimMission(key, i) {
+  const m = (key === "dm" ? DAILY_MISSIONS : WEEKLY_MISSIONS)[i];
+  if (S[key].c[i] || m.v() < m.g) return;
+  S[key].c[i] = 1;
+  addXP(m.r[0]);
+  S.coin += m.r[1];
+  saveState();
+  confetti();
+  jingle([659, 880]);
+  render();
+}
+
+function renderHome() {
+  const b = getBestSkd();
+  const u = S.u;
+  const tot = b ? b.tot : 0;
+  const weakest = Object.entries(S.h).map(([k, v]) => ({ k, a: v[0] / v[1] })).sort((x, y) => x.a - y.a)[0];
+  const week = [...Array(7)].map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return { l: ["M", "S", "S", "R", "K", "J", "S"][d.getDay()], active: S.days.includes(d.toDateString()) };
+  });
+
+  $("app").innerHTML = `
+    ${S.cfg && S.cfg.announcement ? `<div class="ann-banner">📢 ${S.cfg.announcement}</div>` : ""}
+    <div class="card lead">
+      <div class="row nw" style="align-items:flex-end">
+        <div style="flex:none;margin-top:12px">${avatarHtml(104, tot >= 311 ? "happy" : "idle")}</div>
+        <div>
+          <h1>Halo, ${u.name}!</h1>
+          <p class="mu">${u.pos || "Calon ASN"}${u.ins ? " · " + u.ins : ""}</p>
+          <p class="mu">${daysLeftText()}</p>
+          <button class="btn g sm" style="margin-top:9px" onclick="go('misi')">Lanjutkan Misi →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row sb">
+        <h2>Target Skor SKD</h2>
+        <button class="chp" style="padding:4px 10px" onclick="openEditTarget()">Ubah</button>
+      </div>
+      <div class="row nw">
+        <div style="flex:none">${progressRing(tot / u.target, tot >= u.target ? "var(--gr)" : "var(--go)", tot || "—", "dari " + u.target)}</div>
+        <div style="flex:1;min-width:0">
+          ${["TWK", "TIU", "TKP"].map((k) => {
+            const v = b ? b[k.toLowerCase()] : 0;
+            return `
+              <div style="margin-bottom:9px">
+                <div class="row sb" style="font-size:12px;font-weight:900"><span>${k} ${v}</span><span class="mu">PG ${PG[k]}</span></div>
+                <div class="bar"><i style="width:${(v / MAX_SCORE[k]) * 100}%;background:${v >= PG[k] ? CAT_COLOR[k] : "var(--rd)"}"></i><u style="left:${(PG[k] / MAX_SCORE[k]) * 100}%"></u></div>
+              </div>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="fb">
+        ${b
+          ? (b.pass ? `Semua ambang batas terpenuhi. Sekarang kejar target ${u.target}.` : "Belum lolos PG di semua subtes. Ingat: ketiganya harus terpenuhi bersamaan.")
+          : "Belum ada simulasi CAT. Kerjakan satu di tab Arena untuk melihat posisimu."}
+        <br/><span class="mu">${targetBreakdown(u.target)}</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Konsistensi Mingguan</h2>
+      <div class="row sb">
+        ${week.map((d) => `
+          <div style="text-align:center">
+            <div style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${d.active ? "var(--go)" : "var(--s2)"};color:${d.active ? "#3a2502" : "var(--mu)"}">
+              ${d.active ? ic("flame", 18, true) : ""}
+            </div>
+            <span class="mu">${d.l}</span>
+          </div>`).join("")}
+      </div>
+    </div>
+
+    ${renderMissionCard(DAILY_MISSIONS, "dm", "Misi Harian")}
+
+    ${weakest && weakest.a < 0.8 ? `
+      <div class="card">
+        <h2>Fokus Belajar</h2>
+        <p class="mu" style="margin-bottom:8px">Akurasi terendahmu: <b>${weakest.k}</b> (${Math.round(weakest.a * 100)}%).</p>
+        <button class="btn s w" onclick="topic='WR';go('arena')">Latih soal yang pernah salah (${S.wr.length})</button>
+      </div>` : ""}`;
+}
+
+function openEditTarget() {
+  openModal(`
+    <h2>Ubah Target SKD</h2>
+    <input type="range" id="et" min="311" max="550" value="${S.u.target}" style="width:100%" oninput="$('etv').textContent=this.value;$('etd').innerHTML=targetBreakdown(+this.value)" />
+    <div class="row sb"><b>Target</b><b id="etv">${S.u.target}</b></div>
+    <div class="fb" id="etd">${targetBreakdown(S.u.target)}</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn s" onclick="closeModal()">Batal</button>
+      <button class="btn" onclick="S.u.target=+$('et').value;closeModal();render()">Simpan</button>
+    </div>`);
+}
+
+/* =====================================================================
+8. PETA MISI (SKD & SKB)
+   ===================================================================== */
+const STAGES = {
+  SKD: [
+    { id: "s1", t: "Gerbang TWK", d: "Pilar negara, UUD 1945, integritas, merit. Lulus stage: akurasi ≥ 60%.", cat: "TWK" },
+    { id: "s2", t: "Lembah TIU", d: "Deret angka, silogisme, aritmetika, verbal.", cat: "TIU" },
+    { id: "s3", t: "Pos TKP", d: "Pelayanan publik, kerja tim, anti gratifikasi.", cat: "TKP" },
+    { id: "s4", t: "Boss CAT SKD", d: "Simulasi 24 soal berskala 550. Lulus bila TWK, TIU, dan TKP melewati ambang batas.", boss: "SKD" }
+  ],
+  SKB: [
+    { id: "b1", t: "Regulasi ASN", d: "UU 20/2023, PP 49/2018, PP 94/2021, BerAKHLAK.", cat: "SKB" },
+    { id: "b2", t: "Boss CAT SKB", d: "Simulasi 8 soal berskala 500 (estimasi latihan). Lulus bila skor ≥ 60%.", boss: "SKB" }
+  ]
+};
+
+function renderMisi() {
+  const list = STAGES[track];
+  const doneFlags = list.map((s) => (S.stg[s.id] || 0) > 0);
+  const activeIdx = doneFlags.indexOf(false);
+  const doneCount = doneFlags.filter(Boolean).length;
+  const pct = Math.round((doneCount / list.length) * 100);
+  const mapHeight = list.length * 124 + 50;
+
+  const pts = list.map((s, i) => ({
+    s,
+    i,
+    x: i % 2 === 0 ? 112 : 288,
+    y: 66 + i * 120
+  }));
+
+  let fullPath = "";
+  if (pts.length > 1) {
+    fullPath = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const midY = (a.y + b.y) / 2;
+      fullPath += ` C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}`;
+    }
+  }
+
+  const greenSegs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (!doneFlags[i]) break;
+    const a = pts[i], b = pts[i + 1];
+    const midY = (a.y + b.y) / 2;
+    greenSegs.push(`<path d="M ${a.x} ${a.y} C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}" fill="none" stroke="#2f8a4c" stroke-width="10" stroke-linecap="round"/>`);
+  }
+
+  $("app").innerHTML = `
+    <div class="row sb" style="margin-bottom:6px">
+      <div>
+        <h1>Road Map Misi</h1>
+        <p class="mu">${track === "SKD" ? "Taklukkan 3 subtes menuju Boss CAT SKD." : "Pahami regulasi ASN menuju Boss CAT SKB."}</p>
+      </div>
+      <div class="row">
+        ${["SKD", "SKB"].map((k) => `<button class="chp ${track === k ? "on" : ""}" onclick="track='${k}';renderMisi()">${k}</button>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 15px;margin-bottom:12px">
+      <div class="row sb" style="font-size:12.5px;font-weight:900;margin-bottom:6px">
+        <span>Progres Rute ${track}</span>
+        <span style="color:var(--gr)">${doneCount} / ${list.length} Stage (${pct}%)</span>
+      </div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+    </div>
+
+    <div class="roadmap-wrap">
+      <div class="roadmap-stage" style="height:${mapHeight}px">
+        <svg class="rm-svg" viewBox="0 0 400 ${mapHeight}">
+          <circle cx="48" cy="140" r="14" fill="rgba(47,138,76,0.16)"/>
+          <circle cx="352" cy="110" r="18" fill="rgba(47,138,76,0.14)"/>
+          <circle cx="348" cy="265" r="13" fill="rgba(47,138,76,0.16)"/>
+          <circle cx="52" cy="310" r="16" fill="rgba(47,138,76,0.14)"/>
+          ${fullPath ? `
+            <path d="${fullPath}" fill="none" stroke="rgba(27,42,33,0.14)" stroke-width="26" stroke-linecap="round"/>
+            <path d="${fullPath}" fill="none" stroke="#e4decb" stroke-width="20" stroke-linecap="round"/>
+            <path d="${fullPath}" fill="none" stroke="#fffdf7" stroke-width="3" stroke-dasharray="9 10" stroke-linecap="round"/>
+          ` : ""}
+          ${greenSegs.join("")}
+        </svg>
+
+        ${pts.map(({ s, i, x, y }) => {
+          const st = doneFlags[i] ? "done" : i === activeIdx ? "act" : "lk";
+          const stars = S.stg[s.id] || 0;
+          const badgeBg = st === "done" ? "#1c5d33" : st === "act" ? "#2f8a4c" : "#94a3b8";
+          const badgeTxt = st === "done" ? "✓" : st === "act" ? (i + 1) : "•";
+          return `
+            <div class="rm-node" style="left:${(x / 400) * 100}%;top:${y}px">
+              <button class="rm-disc ${st}" onclick="openStage('${s.id}')" aria-label="${s.t}">
+                ${st === "done" ? ic("check", 30) : st === "lk" ? ic("lock", 25) : ic(s.boss ? "trophy" : "star", 30, true)}
+                <span class="rm-badge" style="background:${badgeBg};color:#fff">${badgeTxt}</span>
+              </button>
+              <div class="rm-pill">${s.t}</div>
+              ${st === "done" ? `<div class="rm-stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : st === "act" ? `<div class="mu" style="font-size:10.5px;color:var(--gt)">Stage aktif</div>` : ""}
+            </div>`;
+        }).join("")}
+      </div>
+      <div class="rm-legend">
+        <span style="color:var(--gr)">● Selesai</span>
+        <span style="color:var(--gt)">● Aktif</span>
+        <span>● Terkunci</span>
+      </div>
+    </div>
+
+    ${renderMissionCard(WEEKLY_MISSIONS, "wm", "Misi Mingguan")}`;
+}
+
+function openStage(id) {
+  const list = STAGES[track];
+  const idx = list.findIndex((s) => s.id === id);
+  const s = list[idx];
+  if (idx > 0 && !(S.stg[list[idx - 1].id] > 0)) return toast("Selesaikan " + list[idx - 1].t + " dulu");
+  openModal(`
+    <h2>${s.t}</h2>
+    <p class="mu" style="margin-bottom:12px">${s.d}</p>
+    <div class="row">
+      <button class="btn s" onclick="closeModal()">Tutup</button>
+      <button class="btn" onclick="closeModal();${s.boss ? `startCat('${s.boss}','${s.id}')` : `startArena('${s.cat}','${s.id}')`}">Mulai →</button>
+    </div>`);
+}
+
+/* =====================================================================
+9. ARENA KUIS (GAYA QUIZIZZ + FIX REPLAY STAGE)
+   ===================================================================== */
+function getArenaPool(tp = topic) {
+  const allQ = getAllQuestions();
+  if (tp === "ALL") return allQ.filter((q) => q.c !== "SKB");
+  if (tp === "WR") return allQ.filter((q) => S.wr.includes(q.id));
+  return allQ.filter((q) => q.c === tp);
+}
+
+function renderArena() {
+  const count = getArenaPool().length;
+  $("app").innerHTML = `
+    <h1 style="margin-bottom:10px">Arena Latihan</h1>
+    <div class="card">
+      <h2>Kuis Arena (gaya Quizizz)</h2>
+      <p class="mu" style="margin-bottom:10px">Cepat dan akurat menang. Pembahasan muncul setiap soal.</p>
+      <div class="row" style="margin-bottom:12px">
+        ${[["ALL", "Campuran"], ["TWK", "TWK"], ["TIU", "TIU"], ["TKP", "TKP"], ["SKB", "SKB"], ["WR", `Remedial (${S.wr.length})`]]
+          .map(([k, l]) => `<button class="chp ${topic === k ? "on" : ""}" onclick="topic='${k}';renderArena()">${l}</button>`)
+          .join("")}
+      </div>
+      <button class="btn w" ${count ? "" : "disabled"} onclick="startArena(topic)">Mulai (${Math.min(8, count)} soal)</button>
+    </div>
+    <div class="card">
+      <h2>Simulasi CAT SKD</h2>
+      <p class="mu" style="margin-bottom:10px">24 soal (8 TWK, 8 TIU, 8 TKP), 22 menit. Disetarakan ke skala resmi 550.</p>
+      <button class="btn g w" onclick="startCat('SKD')">Mulai Simulasi SKD</button>
+    </div>
+    <div class="card">
+      <h2>Simulasi CAT SKB</h2>
+      <p class="mu" style="margin-bottom:10px">8 soal regulasi ASN, 10 menit, skala estimasi 500.</p>
+      <button class="btn s w" onclick="startCat('SKB')">Mulai Simulasi SKB</button>
+    </div>`;
+}
+
+function startArena(tp, stg = null) {
+  const pool = getArenaPool(tp);
+  if (!pool.length) return toast("Belum ada soal untuk topik ini");
+  G = {
+    tp,
+    stg,
+    qs: shuffle(pool).slice(0, stg ? 6 : 8),
+    i: 0,
+    pts: 0,
+    st: 0,
+    bst: 0,
+    ok: 0,
+    fr: 0,
+    rv: [],
+    bots: [["Fajar", 0.8], ["Intan", 0.6], ["Risky", 0.45]].map(([n, sk]) => ({ n, sk, p: 0 })),
+    dd: 0,
+    hid: [],
+    done: 0,
+    t: 20,
+    tm: null
+  };
+  updateShell();
+  nextArenaQuestion();
+}
+
+function nextArenaQuestion() {
+  G.done = 0;
+  G.t = 20;
+  G.hid = [];
+  G.dd = 0;
+  drawArenaQuestion();
+  clearInterval(G.tm);
+  if (!S.opt.timer) return;
+  G.tm = setInterval(() => {
+    G.t -= 0.1;
+    const bar = $("tb");
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, (G.t / 20) * 100))}%`;
+    const txt = $("tx2");
+    if (txt) txt.textContent = `${Math.max(0, Math.ceil(G.t))}s`;
+    if (G.t <= 0) answerArena(-1);
+  }, 100);
+}
+
+const arenaRank = () => [{ n: "Kamu", p: G.pts, me: 1 }, ...G.bots].sort((a, b) => b.p - a.p);
+const streakMul = () => [1, 1, 1.2, 1.5, 1.5, 2][Math.min(G.st, 5)];
+const getScore5 = (q, i) => (i < 0 || i === undefined ? 0 : q.k ? q.k[i] : i === q.a ? 5 : 0);
+
+function recordAnswer(q, sc) {
+  const h = S.h[q.s] || [0, 0];
+  h[1]++;
+  if (sc === 5) h[0]++;
+  S.h[q.s] = h;
+  if (sc < 5) {
+    if (!S.wr.includes(q.id)) S.wr.push(q.id);
+  } else {
+    S.wr = S.wr.filter((x) => x !== q.id);
+  }
+}
+
+function drawArenaQuestion() {
+  const q = G.qs[G.i];
+  $("app").innerHTML = `
+    <div class="row sb">
+      <button class="chp" onclick="if(confirm('Keluar dari game?')){clearInterval(G.tm);go('arena')}">${ic("x", 14)}</button>
+      <b>Soal ${G.i + 1}/${G.qs.length}</b>
+      <span class="chip">⭐ ${G.pts}</span>
+      ${G.st >= 2 ? `<span class="chip f"><span class="fl">${ic("flame", 15, true)}</span> ${G.st} · x${streakMul()}</span>` : ""}
+      ${S.opt.timer ? `<span class="chip" id="tx2">20s</span>` : ""}
+    </div>
+    <div class="race" style="margin-top:8px">
+      ${arenaRank().map((r, i) => `<span class="${r.me ? "me" : ""}">#${i + 1} ${r.n} ${r.p}</span>`).join("")}
+    </div>
+    ${S.opt.timer ? `<div class="tbar"><i id="tb" style="width:100%"></i></div>` : ""}
+    <div class="card">
+      <span class="tag">${q.c} · ${q.s}</span>
+      <p style="font-size:16.5px;font-weight:800;margin:6px 0 2px">${q.q}</p>
+    </div>
+    <div id="ops"></div>
+    <div id="fb"></div>
+    <div class="row nw" id="pws">
+      ${[["ff", "50:50"], ["tm", "+10 dtk"], ["dd", "Poin x2"]]
+        .map(([k, l]) => {
+          const disabled = S.pw[k] < 1 || (k === "tm" && !S.opt.timer);
+          return `<button class="pw" id="pw${k}" ${disabled ? "disabled" : ""} onclick="usePowerUp('${k}')">${l} (${S.pw[k]})</button>`;
+        })
+        .join("")}
+    </div>`;
+  drawArenaOptions();
+}
+
+function drawArenaOptions() {
+  const q = G.qs[G.i];
+  $("ops").innerHTML = q.o
+    .map((o, i) => `<button class="op ${G.hid.includes(i) ? "x" : ""}" style="background:${OPTION_COLORS[i]}" onclick="answerArena(${i})"><b>${OPTION_SHAPES[i]}</b>${o}</button>`)
+    .join("");
+}
+
+function usePowerUp(k) {
+  if (G.done || S.pw[k] < 1) return;
+  if (k === "tm" && !S.opt.timer) return toast("Timer sedang dimatikan");
+  const q = G.qs[G.i];
+  if (k === "ff") {
+    if (G.hid.length) return;
+    G.hid = q.o
+      .map((_, i) => i)
+      .filter((i) => getScore5(q, i) < 5)
+      .sort((a, b) => getScore5(q, a) - getScore5(q, b))
+      .slice(0, 2);
+    drawArenaOptions();
+  }
+  if (k === "tm") G.t += 10;
+  if (k === "dd") {
+    if (G.dd) return;
+    G.dd = 1;
+    toast("Poin x2 aktif untuk soal ini");
+  }
+  S.pw[k]--;
+  saveState();
+  const btn = $("pw" + k);
+  btn.textContent = btn.textContent.replace(/\(\d+\)/, `(${S.pw[k]})`);
+  if (S.pw[k] < 1) btn.disabled = true;
+  beep(660);
+}
+
+function answerArena(i) {
+  if (G.done) return;
+  clearInterval(G.tm);
+  G.done = 1;
+
+  const q = G.qs[G.i];
+  const sc = getScore5(q, i);
+  const speed = S.opt.timer ? Math.max(0, Math.min(1, G.t / 20)) : 0.5;
+  const pts = i < 0 ? 0 : Math.round((sc / 5) * (100 + speed * 100) * streakMul() * (G.dd ? 2 : 1));
+  const good = sc >= 4;
+
+  G.pts += pts;
+  G.st = good ? G.st + 1 : 0;
+  G.bst = Math.max(G.bst, G.st);
+  if (good) G.ok++;
+  G.fr += sc / 5;
+  G.bots.forEach((b) => { if (Math.random() < b.sk) b.p += Math.round(100 + Math.random() * 90); });
+
+  recordAnswer(q, sc);
+  S.dm.a++;
+  if (G.st >= 5) S.dm.s = 1;
+  S.bst = Math.max(S.bst, G.st);
+  G.rv.push({ q, i, sc, pts });
+  saveState();
+
+  [...$("ops").children].forEach((b, j) => {
+    b.onclick = null;
+    b.classList.add(getScore5(q, j) === 5 ? "ok" : "no");
+  });
+  document.querySelectorAll(".pw").forEach((b) => (b.disabled = true));
+
+  sc === 5 ? jingle([660, 880]) : sc >= 3 ? beep(520, 0.2) : beep(180, 0.25, "sawtooth");
+
+  const isLast = G.i >= G.qs.length - 1;
+  const mood = sc === 5 ? "happy" : sc >= 3 ? "idle" : "sad";
+  $("fb").innerHTML = `
+    <div class="card pop">
+      <div class="row nw">
+        ${avatarHtml(64, mood)}
+        <div>
+          <b style="font-size:15.5px">${i < 0 ? "Waktu habis!" : sc === 5 ? "Tepat!" : sc >= 3 ? "Hampir tepat" : "Belum tepat"} ${pts ? "+" + pts : ""}</b>
+          ${q.k && i >= 0 ? `<div class="mu">Skor opsimu ${q.k[i]}/5</div>` : ""}
+        </div>
+      </div>
+      <div class="fb"><b>Pembahasan:</b> ${q.w}</div>
+      <button class="btn w" style="margin-top:10px" onclick="${isLast ? "finishArena()" : "G.i++;nextArenaQuestion()"}">
+        ${isLast ? "Lihat Hasil" : "Soal berikutnya →"}
+      </button>
+    </div>`;
+  $("fb").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function finishArena() {
+  const ranked = arenaRank();
+  const pos = ranked.findIndex((x) => x.me) + 1;
+  const xp = Math.round(G.pts / 5) + 20;
+  const coins = Math.round(G.pts / 40) + (pos === 1 ? 30 : 0);
+  const g = G;
+  const acc = g.fr / g.qs.length;
+
+  addXP(xp);
+  S.coin += coins;
+  S.gm++;
+  S.dm.g++;
+  if (pos === 1) S.win++;
+
+  let stars = 0;
+  if (g.stg) {
+    stars = acc >= 1 ? 3 : acc >= 0.8 ? 2 : acc >= 0.6 ? 1 : 0;
+    if (stars > (S.stg[g.stg] || 0)) S.stg[g.stg] = stars;
+  }
+
+  saveState();
+  G = null;
+  if (pos === 1 || stars === 3) confetti();
+  updateShell();
+
+  const podColors = ["#f6b93b", "#b8c4d1", "#d89668"];
+  const replayArgs = g.stg ? `'${g.tp}','${g.stg}'` : `'${g.tp}'`;
+  $("app").innerHTML = `
+    <div class="card pop" style="text-align:center">
+      <div style="display:flex;justify-content:center">${avatarHtml(100, pos <= 2 ? "happy" : "idle")}</div>
+      <h1>${g.stg ? (stars ? "Stage Selesai!" : "Stage Belum Lulus") : pos === 1 ? "Juara 1!" : "Peringkat #" + pos}</h1>
+      ${g.stg ? `<div style="font-size:30px;color:var(--go)">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><p class="mu">${stars ? "" : "Butuh akurasi minimal 60%. Coba lagi!"}</p>` : ""}
+      <p class="mu">Poin ${g.pts} · Tepat ${g.ok}/${g.qs.length} · Streak terbaik ${g.bst}</p>
+      <div class="pod">
+        ${[1, 0, 2].filter((i) => ranked[i]).map((i) => `<div>${ranked[i].me ? "Kamu" : ranked[i].n}<div class="bk" style="height:${[78, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div></div>`).join("")}
+      </div>
+      <b>+${xp} XP · +${coins} koin</b>
+    </div>
+    <div class="card">
+      <h2>Evaluasi Jawaban</h2>
+      ${g.rv.map((x, n) => `
+        <div class="lr">
+          <div class="row sb"><span class="tag">${n + 1}. ${x.q.c} · ${x.q.s}</span><b>${x.sc === 5 ? "Benar" : x.sc >= 3 ? "Sebagian" : "Salah"} · ${x.pts}</b></div>
+          <p style="font-size:13px;margin:4px 0;font-weight:700">${x.q.q}</p>
+          ${x.sc < 5 ? `<p class="mu">Kunci: ${x.q.o[x.q.k ? x.q.k.indexOf(5) : x.q.a]}</p><div class="fb">${x.q.w}</div>` : ""}
+        </div>`).join("")}
+    </div>
+    <div class="row">
+      <button class="btn" onclick="startArena(${replayArgs})">Main lagi</button>
+      <button class="btn s" onclick="go('${g.stg ? "misi" : "home"}')">${g.stg ? "Peta Misi" : "Beranda"}</button>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+/* =====================================================================
+10. SIMULASI CAT SKD & SKB
+   ===================================================================== */
+const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+function startCat(kind, stg = null) {
+  const byCat = (c, n) => shuffle(getAllQuestions().filter((q) => q.c === c)).slice(0, n);
+  C = {
+    k: kind,
+    stg,
+    qs: kind === "SKD" ? [...byCat("TWK", 8), ...byCat("TIU", 8), ...byCat("TKP", 8)] : byCat("SKB", 8),
+    i: 0,
+    a: {},
+    d: {},
+    rem: kind === "SKD" ? 1320 : 600
+  };
+  updateShell();
+  clearInterval(catTimer);
+  catTimer = setInterval(() => {
+    C.rem--;
+    const el = $("ct");
+    if (el) el.textContent = formatTime(C.rem);
+    if (C.rem <= 0) finishCat();
+  }, 1000);
+  drawCat();
+}
+
+function drawCat() {
+  const q = C.qs[C.i];
+  $("app").innerHTML = `
+    <div class="card" style="padding:10px 14px">
+      <div class="row sb">
+        <b>CAT ${C.k} · ${C.i + 1}/${C.qs.length}</b>
+        <span class="chip" id="ct">${formatTime(C.rem)}</span>
+        <button class="btn s sm" onclick="if(confirm('Akhiri ujian sekarang?'))finishCat()">Selesai</button>
+      </div>
+    </div>
+    <div class="ng">
+      ${C.qs.map((_, n) => `<button class="${C.d[n] ? "db" : C.a[n] !== undefined ? "an" : ""} ${n === C.i ? "cu" : ""}" onclick="C.i=${n};drawCat()">${n + 1}</button>`).join("")}
+    </div>
+    <div class="card">
+      <span class="tag">${q.c}</span>
+      <p style="font-size:16px;font-weight:800;margin:6px 0 12px">${q.q}</p>
+      ${q.o.map((o, i) => `<button class="op neu ${C.a[C.i] === i ? "sel" : ""}" onclick="C.a[${C.i}]=${i};drawCat()"><b>${String.fromCharCode(65 + i)}</b>${o}</button>`).join("")}
+      <div class="row sb">
+        <button class="btn s sm" onclick="if(C.i>0){C.i--;drawCat()}">←</button>
+        <button class="btn g sm" onclick="C.d[C.i]=!C.d[C.i];drawCat()">${C.d[C.i] ? "Batal ragu" : "Ragu-ragu"}</button>
+        <button class="btn sm" onclick="if(C.i<C.qs.length-1){C.i++;drawCat()}">→</button>
+      </div>
+    </div>
+    <p class="mu">Seperti CAT BKN: jawaban kosong bernilai 0. Pembahasan tampil setelah ujian.</p>`;
+}
+
+function countUp(id, target) {
+  let n = 0;
+  const el = $(id);
+  const step = Math.max(1, Math.round(target / 40));
+  const iv = setInterval(() => {
+    n = Math.min(target, n + step);
+    if (el) el.textContent = n;
+    if (n >= target) clearInterval(iv);
+  }, 25);
+}
+
+function finishCat() {
+  if (!C) return;
+  clearInterval(catTimer);
+  const c = C;
+  C = null;
+
+  const raw = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
+  const cnt = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
+  c.qs.forEach((q, n) => {
+    const sc = getScore5(q, c.a[n]);
+    raw[q.c] += sc;
+    cnt[q.c]++;
+    recordAnswer(q, sc);
+  });
+
+  const scores = {};
+  let pass = false;
+  let tot = 0;
+  if (c.k === "SKD") {
+    ["TWK", "TIU", "TKP"].forEach((k) => { scores[k] = Math.round((raw[k] / (cnt[k] * 5)) * MAX_SCORE[k]); });
+    tot = scores.TWK + scores.TIU + scores.TKP;
+    pass = ["TWK", "TIU", "TKP"].every((k) => scores[k] >= PG[k]);
+    S.hist.push({ k: "SKD", d: todayStr(), twk: scores.TWK, tiu: scores.TIU, tkp: scores.TKP, tot, pass });
+  } else {
+    tot = Math.round((raw.SKB / (cnt.SKB * 5)) * 500);
+    pass = tot >= 300;
+    S.hist.push({ k: "SKB", d: todayStr(), tot, pass });
+  }
+
+  S.hist = S.hist.slice(-20);
+  const xp = 60 + (pass ? 80 : 0);
+  addXP(xp);
+  S.coin += 40;
+  S.cat++;
+  S.wm.cat++;
+  if (c.stg && pass) S.stg[c.stg] = 3;
+  saveState();
+  updateShell();
+
+  if (pass) confetti();
+  pass ? jingle([523, 659, 784, 1047]) : beep(220, 0.3, "sawtooth");
+
+  const rows = c.k === "SKD"
+    ? ["TWK", "TIU", "TKP"].map((k) => {
+        const p = scores[k];
+        const minCorrect = Math.ceil(PG[k] / 5);
+        return `
+          <div style="margin-bottom:13px">
+            <div class="row sb" style="font-weight:900;font-size:13.5px">
+              <span>${k} ${p}/${MAX_SCORE[k]}</span>
+              <span style="color:${p >= PG[k] ? "var(--gr)" : "var(--rd)"}">${p >= PG[k] ? "Lolos" : "Kurang " + (PG[k] - p)} (PG ${PG[k]})</span>
+            </div>
+            <div class="bar"><i style="width:${(p / MAX_SCORE[k]) * 100}%;background:${p >= PG[k] ? CAT_COLOR[k] : "var(--rd)"}"></i><u style="left:${(PG[k] / MAX_SCORE[k]) * 100}%"></u></div>
+            <div class="mu">${k !== "TKP" ? `Setara ${Math.round(p / 5)}/${TOTAL_Q[k]} benar · minimal ${minCorrect}` : `Rata-rata ${(p / 45).toFixed(2)}/soal · minimal ${(PG.TKP / 45).toFixed(2)}`}</div>
+          </div>`;
+      }).join("")
+    : `<div class="bar"><i style="width:${tot / 5}%"></i><u style="left:60%"></u></div><p class="mu">Skala estimasi 500, batas latihan 300.</p>`;
+
+  $("app").innerHTML = `
+    <div class="card pop" style="text-align:center">
+      <div style="display:flex;justify-content:center">${avatarHtml(100, pass ? "happy" : "idle")}</div>
+      <h1>${pass ? (c.k === "SKD" ? "Memenuhi Ambang Batas" : "Lulus Latihan SKB") : (c.k === "SKD" ? "Belum Memenuhi Ambang Batas" : "Belum Lulus")}</h1>
+      <div style="font-size:46px;font-weight:900;color:var(--gr)" id="bigs">0</div>
+      <p class="mu">dari ${c.k === "SKD" ? 550 : 500} · +${xp} XP · +40 koin</p>
+    </div>
+    <div class="card"><h2>Rincian ${c.k === "SKD" ? "vs Ambang Batas (KepmenPANRB 674/2026)" : ""}</h2>${rows}</div>
+    <div class="card">
+      <h2>Pembahasan</h2>
+      ${c.qs.map((q, n) => {
+        const a = c.a[n];
+        const s = getScore5(q, a);
+        return `
+          <div class="lr">
+            <span class="tag">${n + 1}. ${q.c} · ${q.s} · ${s === 5 ? "Benar" : s > 0 && q.k ? "Skor " + s : "Salah"}</span>
+            <p style="font-size:13px;font-weight:700;margin:3px 0">${q.q}</p>
+            <p class="mu">Jawabanmu: ${a === undefined ? "kosong (0)" : q.o[a]} · Kunci: ${q.o[q.k ? q.k.indexOf(5) : q.a]}</p>
+            <div class="fb">${q.w}</div>
+          </div>`;
+      }).join("")}
+    </div>
+    <button class="btn w" onclick="go('${c.stg ? "misi" : "home"}')">Kembali</button>`;
+  countUp("bigs", tot);
+  window.scrollTo(0, 0);
+}
+
+/* =====================================================================
+11. LIGA
+   ===================================================================== */
+const BOTS = [
+  ["Fajar", 1, 2210, 410], ["Intan", 3, 1840, 360], ["Risky", 2, 1420, 300],
+  ["Dewi", 0, 1160, 250], ["Bagas", 2, 980, 190], ["Salsa", 3, 760, 150],
+  ["Rangga", 1, 540, 110], ["Nadia", 0, 380, 70], ["Yoga", 2, 220, 40]
+];
+
+function renderLiga() {
+  const isWeek = ligaMode === "w";
+  const me = { n: S.u.name + " (Kamu)", sk: S.u.skin || 0, t: S.xp, w: S.wm.xp || 0, me: 1, eq: S.eq };
+  const list = [...BOTS.map((b) => ({ n: b[0], sk: b[1], t: b[2], w: b[3], eq: [] })), me].sort((a, b) => (isWeek ? b.w - a.w : b.t - a.t));
+  const val = (x) => (isWeek ? x.w : x.t);
+  const myRank = list.findIndex((x) => x.me);
+  const lg = S.xp >= 6000 ? "Berlian" : S.xp >= 3000 ? "Emas" : S.xp >= 1000 ? "Perak" : "Perunggu";
+  const podColors = ["#f6b93b", "#b8c4d1", "#d89668"];
+  const daysReset = Math.ceil((new Date(weekKey()).getTime() + 7 * 864e5 - Date.now()) / 864e5);
+  window._leagueList = list;
+
+  $("app").innerHTML = `
+    <div class="card">
+      <div class="row sb">
+        <div><h1>Liga ${lg}</h1><p class="mu">Peringkatmu #${myRank + 1} dari 10 · reset Senin (${daysReset} hari lagi)</p></div>
+        <div class="row">
+          <button class="chp ${isWeek ? "on" : ""}" onclick="ligaMode='w';renderLiga()">Mingguan</button>
+          <button class="chp ${!isWeek ? "on" : ""}" onclick="ligaMode='t';renderLiga()">Total</button>
+        </div>
+      </div>
+      <div class="pod">
+        ${[1, 0, 2].map((i) => `
+          <div>
+            <div style="display:flex;justify-content:center">
+              <div class="av" style="width:${i ? 54 : 66}px;height:${(i ? 54 : 66) * 1.07}px" onclick="openLeagueProfile(${i})">${renderFoxSvg(list[i].sk, list[i].eq, i === 0 ? "happy" : "idle")}</div>
+            </div>
+            ${list[i].n.replace(" (Kamu)", "")}
+            <div class="bk" style="height:${[76, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div>
+          </div>`).join("")}
+      </div>
+      <p class="mu" style="margin-bottom:8px"><span style="color:var(--gr)">■</span> 3 teratas naik liga · <span style="color:var(--rd)">■</span> 2 terbawah turun</p>
+      ${list.map((u, i) => `
+        <div class="lr ${u.me ? "me" : ""} ${isWeek && i < 3 ? "up" : ""} ${isWeek && i >= 8 ? "dn" : ""}" onclick="openLeagueProfile(${i})">
+          <div class="row sb nw"><b>#${i + 1} ${u.n}</b><b>${val(u).toLocaleString("id-ID")} XP</b></div>
+          <div class="bar" style="margin:6px 0 3px;height:8px"><i style="width:${(val(u) / (val(list[0]) || 1)) * 100}%;background:${u.me ? "var(--gr)" : "var(--go)"}"></i></div>
+          <span class="mu">${i ? `+${(val(list[i - 1]) - val(u)).toLocaleString("id-ID")} XP untuk menyalip ${list[i - 1].n.replace(" (Kamu)", "")}` : "Posisi puncak"}</span>
+        </div>`).join("")}
+    </div>`;
+}
+
+function openLeagueProfile(i) {
+  const u = window._leagueList[i];
+  openModal(`
+    <div style="display:flex;justify-content:center"><div class="av" style="width:110px;height:118px">${renderFoxSvg(u.sk, u.eq, "happy")}</div></div>
+    <h2 style="text-align:center">${u.n}</h2>
+    <p class="mu" style="text-align:center;margin-bottom:10px">Total ${u.t.toLocaleString("id-ID")} XP · minggu ini ${u.w} XP</p>
+    <button class="btn s w" onclick="closeModal()">Tutup</button>`);
+}
+
+/* =====================================================================
+12. PROFIL, LENCANA, LEMARI & TOKO
+   ===================================================================== */
+const BADGES = [
+  ["Pemula", "Selesaikan 1 game", () => S.gm, 1],
+  ["Juara", "Juara 1 di Arena", () => S.win, 1],
+  ["Streak Api", "Streak 5 beruntun", () => S.bst, 5],
+  ["Konsisten", "Main 10 game", () => S.gm, 10],
+  ["Peserta CAT", "Selesaikan 3 simulasi", () => S.cat, 3],
+  ["Lolos PG", "Penuhi PG di CAT SKD", () => S.hist.filter((h) => h.k === "SKD" && h.pass).length, 1],
+  ["Disiplin 7", "Streak harian 7 hari", () => S.sk.n, 7]
+];
+
+function renderProfile() {
+  const u = S.u;
+  const hist = S.hist.filter((x) => x.k === "SKD").slice(-6);
+  const tq = Object.values(S.h).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
+  const chart = hist.length
+    ? `<svg viewBox="0 0 300 120" width="100%">
+        <line x1="0" x2="300" y1="${110 - (311 / 550) * 100}" y2="${110 - (311 / 550) * 100}" stroke="var(--rd)" stroke-dasharray="4 4"/>
+        <line x1="0" x2="300" y1="${110 - (u.target / 550) * 100}" y2="${110 - (u.target / 550) * 100}" stroke="var(--gr)" stroke-dasharray="4 4"/>
+        ${hist.map((x, i) => {
+          const bh = (x.tot / 550) * 100;
+          return `<rect x="${i * 50 + 10}" y="${110 - bh}" width="30" height="${bh}" rx="6" fill="${x.pass ? "var(--gr)" : "var(--go)"}"/><text x="${i * 50 + 25}" y="${106 - bh}" text-anchor="middle" font-size="10" font-weight="900" fill="var(--tx)">${x.tot}</text>`;
+        }).join("")}
+      </svg><p class="mu">Garis merah = 311 · garis hijau = targetmu (${u.target})</p>`
+    : `<p class="mu">Belum ada riwayat simulasi SKD.</p>`;
+
+  $("app").innerHTML = `
+    ${S.cfg && S.cfg.announcement ? `<div class="ann-banner">📢 ${S.cfg.announcement}</div>` : ""}
+    <div class="card lead">
+      <div class="row sb nw"><span></span><button class="btn s sm" onclick="go('set')">${ic("gear", 16)} Pengaturan</button></div>
+      <div style="display:flex;justify-content:center;margin-top:6px">${avatarHtml(140, "happy")}</div>
+      <h1 style="text-align:center">${u.name}</h1>
+      <p class="mu" style="text-align:center">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
+      <div class="bar" style="margin:10px 0 2px;background:rgba(255,255,255,.25)"><i style="width:${(S.xp % 300) / 3}%;background:var(--go)"></i></div>
+      <p class="mu" style="text-align:center">${S.xp % 300}/300 XP ke level berikutnya</p>
+    </div>
+
+    <div class="g3" style="margin-bottom:12px">
+      ${[[S.gm, "Game"], [S.win, "Juara 1"], [tq[1] ? Math.round((tq[0] / tq[1]) * 100) + "%" : "—", "Akurasi"], [S.sk.n, "Streak hari"], [S.bst, "Streak jawab"], [S.cat, "Simulasi"]]
+        .map(([a, b]) => `<div class="st"><b>${a}</b><span class="mu">${b}</span></div>`).join("")}
+    </div>
+
+    <div class="card"><h2>Riwayat Simulasi SKD</h2>${chart}</div>
+
+    <div class="card">
+      <h2>Lencana</h2>
+      ${BADGES.map(([n, d, fn, g]) => {
+        const v = Math.min(g, fn());
+        const ok = v >= g;
+        return `<div style="margin-bottom:10px;opacity:${ok ? 1 : 0.8}"><div class="row sb"><b style="font-size:13.5px">${ok ? "✔ " : ""}${n}</b><span class="mu">${d} · ${v}/${g}</span></div><div class="bar" style="height:8px;margin-top:4px"><i style="width:${(v / g) * 100}%;background:${ok ? "var(--gr)" : "var(--go)"}"></i></div></div>`;
+      }).join("")}
+    </div>
+
+    <div class="card">
+      <h2>Lemari &amp; Toko</h2>
+      <p class="mu" style="margin-bottom:8px">Saldo: ${S.coin} koin</p>
+      <div class="g2">
+        ${SHOP_ITEMS.map((it) => {
+          const ow = S.own.includes(it.id);
+          const eq = S.eq.includes(it.id);
+          return `<div class="st" style="padding:12px"><b style="font-size:14px">${it.name}</b><span class="mu">${ow ? (eq ? "Dipakai" : "Dimiliki") : it.price + " koin"}</span><button class="btn ${ow ? "s" : "g"} sm w" style="margin-top:6px" onclick="buyItem('${it.id}',${it.price})">${ow ? (eq ? "Lepas" : "Pakai") : "Beli"}</button></div>`;
+        }).join("")}
+      </div>
+      <h2 style="margin-top:14px">Power-up</h2>
+      <div class="g3">
+        ${[["ff", "50:50", 40], ["tm", "+10 dtk", 30], ["dd", "Poin x2", 60]].map(([k, n, p]) =>
+          `<div class="st"><b style="font-size:13px">${n}</b><span class="mu">punya ${S.pw[k]}</span><button class="btn g sm w" style="margin-top:6px" onclick="buyPowerUp('${k}',${p})">${p}</button></div>`
+        ).join("")}
+      </div>
+    </div>`;
+}
+
+function buyItem(id, price) {
+  if (S.own.includes(id)) {
+    S.eq = S.eq.includes(id) ? S.eq.filter((x) => x !== id) : [...S.eq, id];
+  } else {
+    if (S.coin < price) return toast("Koin belum cukup");
+    S.coin -= price;
+    S.own.push(id);
+    S.eq.push(id);
+    confetti();
+    jingle([784, 988]);
+  }
+  render();
+}
+
+function buyPowerUp(k, price) {
+  if (S.coin < price) return toast("Koin belum cukup");
+  S.coin -= price;
+  S.pw[k]++;
+  beep(780);
+  render();
+}
+
+/* =====================================================================
+13. PENGATURAN
+   ===================================================================== */
+function renderSwitch(k, label, desc) {
+  return `
+    <div class="row sb nw" style="padding:10px 0;border-bottom:1px solid var(--bd)">
+      <div><b>${label}</b><div class="mu">${desc}</div></div>
+      <button class="sw ${S.opt[k] ? "on" : ""}" onclick="S.opt.${k}=S.opt.${k}?0:1;render()"><i></i></button>
+    </div>`;
+}
+
+function renderSettings() {
+  $("app").innerHTML = `
+    <div class="row sb" style="margin-bottom:10px">
+      <h1>Pengaturan</h1>
+      <button class="btn s sm" onclick="go('prof')">Kembali</button>
+    </div>
+    <div class="card">
+      ${renderSwitch("snd", "Efek suara", "Nada saat menjawab dan naik level")}
+      ${renderSwitch("timer", "Timer Arena (20 detik)", "Matikan untuk mode santai tanpa bonus kecepatan")}
+      ${renderSwitch("rm", "Kurangi animasi", "Maskot dan efek lebih tenang")}
+      <div style="padding-top:10px">
+        <b>Tema</b>
+        <div class="row" style="margin-top:6px">
+          ${[["auto", "Otomatis"], ["light", "Terang"], ["dark", "Gelap"]].map(([k, l]) =>
+            `<button class="chp ${S.opt.th === k ? "on" : ""}" onclick="S.opt.th='${k}';render()">${l}</button>`
+          ).join("")}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Akun &amp; Data</h2>
+      <div class="row">
+        <button class="btn s" onclick="editMode=true;tab='onb';render()">Ubah profil</button>
+        <button class="btn s" onclick="S.logged=0;saveState();tab='login';render()">Keluar</button>
+        <button class="btn r" onclick="resetActiveUserProgress()">Reset progres</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Tentang Sistem Poin</h2>
+      <p class="mu" style="line-height:1.55">
+        SKD CPNS 2026 (CAT BKN): 110 soal, 100 menit. TWK (30 soal) dan TIU (35 soal) bernilai 5 per jawaban benar, 0 jika salah/kosong.
+        TKP (45 soal) bernilai 1–5 menurut pilihan, kosong 0. Nilai maksimal TWK 150, TIU 175, TKP 225, total 550.
+        Ambang batas formasi umum (KepmenPANRB 674/2026): TWK 65, TIU 80, TKP 166, dan ketiganya harus terpenuhi bersamaan.
+      </p>
+    </div>`;
+}
+
+function resetActiveUserProgress() {
+  if (!confirm("Hapus progres akun ini dan mulai dari awal? (Akun lain tidak akan terpengaruh)")) return;
+  const email = S.u?.email;
+  const prog = JSON.parse(JSON.stringify(DEFAULT_USER_PROGRESS));
+  PROGRESS_KEYS.forEach((k) => { S[k] = prog[k]; });
+  if (email) {
+    try { localStorage.removeItem(userStorageKey(email)); } catch (err) {}
+  }
+  saveState();
+  toast("Progres akun ini telah direset.");
+  tab = "home";
+  render();
+}
+
+/* =====================================================================
+14. LAYAR TUNGGU PERSETUJUAN USER
+   ===================================================================== */
+function renderPending() {
+  const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === (S.u?.email || "").toLowerCase()) || { status: "pending" };
+  const isRejected = rec.status === "rejected";
+  $("app").innerHTML = `
+    <div class="card pop" style="max-width:440px;margin:28px auto;text-align:center">
+      <div style="display:flex;justify-content:center">${avatarHtml(120, isRejected ? "sad" : "idle")}</div>
+      <span class="${isRejected ? "badge-bad" : "badge-warn"}">${isRejected ? "Ditolak" : "Menunggu Persetujuan"}</span>
+      <h1 style="margin:10px 0 6px">${isRejected ? "Pendaftaran Ditolak" : "Akun Menunggu Admin"}</h1>
+      <p class="mu" style="margin-bottom:14px">
+        ${isRejected
+          ? "Pengajuan akses akun ini belum disetujui Admin. Silakan hubungi Admin bila ada kekeliruan."
+          : `Data <b>${S.u?.name || ""}</b> (${S.u?.pos || "-"} · ${S.u?.ins || "-"}) sudah dikirim ke Admin. Setelah disetujui, kamu bisa langsung mengakses semua menu.`}
+      </p>
+      <div class="row" style="justify-content:center">
+        <button class="btn s sm" onclick="checkApprovalStatus()">Cek Status</button>
+        <button class="btn sm" onclick="S.logged=0;S.isAdmin=0;saveState();tab='login';render()">Keluar</button>
+      </div>
+    </div>`;
+}
+
+function checkApprovalStatus() {
+  const rec = (S.users || []).find((x) => x.email && x.email.toLowerCase() === (S.u?.email || "").toLowerCase());
+  if (rec && rec.status === "approved") {
+    toast("Selamat! Akunmu sudah disetujui Admin.");
+    tab = "home";
+    confetti();
+    render();
+  } else {
+    toast("Status saat ini: " + (rec ? rec.status : "pending"));
+  }
+}
