@@ -1509,7 +1509,6 @@ const BOTS = [
 ];
 
 function renderLiga() {
-  function renderLiga() {
   const isWeek = ligaMode === "w";
   const approvedUsers = (S.users || []).filter((u) => u.status === "approved");
 
@@ -1568,35 +1567,6 @@ function renderLiga() {
       </div>` : `<p class="mu" style="text-align:center;padding:18px 0">Belum ada peserta terdaftar.</p>`}
       ${list.map((u, i) => `
         <div class="lr ${u.me ? "me" : ""} ${isWeek && i < 3 ? "up" : ""}" onclick="openLeagueProfile(${i})">
-          <div class="row sb nw"><b>#${i + 1} ${u.n}</b><b>${val(u).toLocaleString("id-ID")} XP</b></div>
-          <div class="bar" style="margin:6px 0 3px;height:8px"><i style="width:${(val(u) / (val(list[0]) || 1)) * 100}%;background:${u.me ? "var(--gr)" : "var(--go)"}"></i></div>
-          <span class="mu">${i ? `+${(val(list[i - 1]) - val(u)).toLocaleString("id-ID")} XP untuk menyalip ${list[i - 1].n.replace(" (Kamu)", "")}` : "Posisi puncak"}</span>
-        </div>`).join("")}
-    </div>`;
-}
-
-  $("app").innerHTML = `
-    <div class="card">
-      <div class="row sb">
-        <div><h1>Liga ${lg}</h1><p class="mu">Peringkatmu #${myRank + 1} dari 10 · reset Senin (${daysReset} hari lagi)</p></div>
-        <div class="row">
-          <button class="chp ${isWeek ? "on" : ""}" onclick="ligaMode='w';renderLiga()">Mingguan</button>
-          <button class="chp ${!isWeek ? "on" : ""}" onclick="ligaMode='t';renderLiga()">Total</button>
-        </div>
-      </div>
-      <div class="pod">
-        ${[1, 0, 2].map((i) => `
-          <div>
-            <div style="display:flex;justify-content:center">
-              <div class="av" style="width:${i ? 54 : 66}px;height:${(i ? 54 : 66) * 1.07}px" onclick="openLeagueProfile(${i})">${renderFoxSvg(list[i].sk, list[i].eq, i === 0 ? "happy" : "idle")}</div>
-            </div>
-            ${list[i].n.replace(" (Kamu)", "")}
-            <div class="bk" style="height:${[76, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div>
-          </div>`).join("")}
-      </div>
-      <p class="mu" style="margin-bottom:8px"><span style="color:var(--gr)">■</span> 3 teratas naik liga · <span style="color:var(--rd)">■</span> 2 terbawah turun</p>
-      ${list.map((u, i) => `
-        <div class="lr ${u.me ? "me" : ""} ${isWeek && i < 3 ? "up" : ""} ${isWeek && i >= 8 ? "dn" : ""}" onclick="openLeagueProfile(${i})">
           <div class="row sb nw"><b>#${i + 1} ${u.n}</b><b>${val(u).toLocaleString("id-ID")} XP</b></div>
           <div class="bar" style="margin:6px 0 3px;height:8px"><i style="width:${(val(u) / (val(list[0]) || 1)) * 100}%;background:${u.me ? "var(--gr)" : "var(--go)"}"></i></div>
           <span class="mu">${i ? `+${(val(list[i - 1]) - val(u)).toLocaleString("id-ID")} XP untuk menyalip ${list[i - 1].n.replace(" (Kamu)", "")}` : "Posisi puncak"}</span>
