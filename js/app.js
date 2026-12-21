@@ -1509,15 +1509,71 @@ const BOTS = [
 ];
 
 function renderLiga() {
+  function renderLiga() {
   const isWeek = ligaMode === "w";
-  const me = { n: S.u.name + " (Kamu)", sk: S.u.skin || 0, t: S.xp, w: S.wm.xp || 0, me: 1, eq: S.eq };
-  const list = [...BOTS.map((b) => ({ n: b[0], sk: b[1], t: b[2], w: b[3], eq: [] })), me].sort((a, b) => (isWeek ? b.w - a.w : b.t - a.t));
+  const approvedUsers = (S.users || []).filter((u) => u.status === "approved");
+
+  // Bangun daftar murni dari user terdaftar (real)
+  let list = approvedUsers.map((u) => {
+    const isMe = S.u && u.email.toLowerCase() === S.u.email.toLowerCase();
+    return {
+      n: u.name + (isMe ? " (Kamu)" : ""),
+      sk: u.skin || 0,
+      t: isMe ? S.xp : (u.xp || 0),
+      w: isMe ? (S.wm?.xp || 0) : (u.xp || 0),
+      me: isMe ? 1 : 0,
+      eq: isMe ? S.eq : []
+    };
+  });
+
+  // Pastikan user aktif tetap tampil meski belum tersinkron di S.users
+  if (S.u && !list.some((x) => x.me)) {
+    list.push({
+      n: S.u.name + " (Kamu)",
+      sk: S.u.skin || 0,
+      t: S.xp,
+      w: S.wm?.xp || 0,
+      me: 1,
+      eq: S.eq
+    });
+  }
+
+  list.sort((a, b) => (isWeek ? b.w - a.w : b.t - a.t));
   const val = (x) => (isWeek ? x.w : x.t);
-  const myRank = list.findIndex((x) => x.me);
+  const myRank = Math.max(0, list.findIndex((x) => x.me));
   const lg = S.xp >= 6000 ? "Berlian" : S.xp >= 3000 ? "Emas" : S.xp >= 1000 ? "Perak" : "Perunggu";
   const podColors = ["#f6b93b", "#b8c4d1", "#d89668"];
   const daysReset = Math.ceil((new Date(weekKey()).getTime() + 7 * 864e5 - Date.now()) / 864e5);
   window._leagueList = list;
+
+  $("app").innerHTML = `
+    <div class="card">
+      <div class="row sb">
+        <div><h1>Liga ${lg}</h1><p class="mu">Peringkatmu #${myRank + 1} dari ${list.length} peserta · reset Senin (${daysReset} hari lagi)</p></div>
+        <div class="row">
+          <button class="chp ${isWeek ? "on" : ""}" onclick="ligaMode='w';renderLiga()">Mingguan</button>
+          <button class="chp ${!isWeek ? "on" : ""}" onclick="ligaMode='t';renderLiga()">Total</button>
+        </div>
+      </div>
+      ${list.length >= 1 ? `
+      <div class="pod">
+        ${[1, 0, 2].filter((i) => list[i]).map((i) => `
+          <div>
+            <div style="display:flex;justify-content:center">
+              <div class="av" style="width:${i ? 54 : 66}px;height:${(i ? 54 : 66) * 1.07}px" onclick="openLeagueProfile(${i})">${renderFoxSvg(list[i].sk, list[i].eq, i === 0 ? "happy" : "idle")}</div>
+            </div>
+            ${list[i].n.replace(" (Kamu)", "")}
+            <div class="bk" style="height:${[76, 56, 42][i]}px;background:${podColors[i]}">${i + 1}</div>
+          </div>`).join("")}
+      </div>` : `<p class="mu" style="text-align:center;padding:18px 0">Belum ada peserta terdaftar.</p>`}
+      ${list.map((u, i) => `
+        <div class="lr ${u.me ? "me" : ""} ${isWeek && i < 3 ? "up" : ""}" onclick="openLeagueProfile(${i})">
+          <div class="row sb nw"><b>#${i + 1} ${u.n}</b><b>${val(u).toLocaleString("id-ID")} XP</b></div>
+          <div class="bar" style="margin:6px 0 3px;height:8px"><i style="width:${(val(u) / (val(list[0]) || 1)) * 100}%;background:${u.me ? "var(--gr)" : "var(--go)"}"></i></div>
+          <span class="mu">${i ? `+${(val(list[i - 1]) - val(u)).toLocaleString("id-ID")} XP untuk menyalip ${list[i - 1].n.replace(" (Kamu)", "")}` : "Posisi puncak"}</span>
+        </div>`).join("")}
+    </div>`;
+}
 
   $("app").innerHTML = `
     <div class="card">
