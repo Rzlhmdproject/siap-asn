@@ -1688,8 +1688,23 @@ function buyPowerUp(k, price) {
 }
 
 /* =====================================================================
-13. PENGATURAN
+13. PENGATURAN & LOGOUT
    ===================================================================== */
+async function doLogout() {
+  try {
+    if (typeof isCloudReady === "function" && isCloudReady()) {
+      await sb.auth.signOut();
+    }
+  } catch (err) {
+    console.warn("Gagal signOut Supabase:", err);
+  }
+  S.logged = 0;
+  S.isAdmin = 0;
+  saveState();
+  tab = "login";
+  render();
+}
+
 function renderSwitch(k, label, desc) {
   return `
     <div class="row sb nw" style="padding:10px 0;border-bottom:1px solid var(--bd)">
@@ -1721,7 +1736,7 @@ function renderSettings() {
       <h2>Akun &amp; Data</h2>
       <div class="row">
         <button class="btn s" onclick="editMode=true;tab='onb';render()">Ubah profil</button>
-        <button class="btn s" onclick="S.logged=0;saveState();tab='login';render()">Keluar</button>
+        <button class="btn s" onclick="doLogout()">Keluar</button>
         <button class="btn r" onclick="resetActiveUserProgress()">Reset progres</button>
       </div>
     </div>
@@ -1767,7 +1782,7 @@ function renderPending() {
       </p>
       <div class="row" style="justify-content:center">
         <button class="btn s sm" onclick="checkApprovalStatus()">Cek Status</button>
-        <button class="btn sm" onclick="S.logged=0;S.isAdmin=0;saveState();tab='login';render()">Keluar</button>
+        <button class="btn sm" onclick="doLogout()">Keluar</button>
       </div>
     </div>`;
 }
