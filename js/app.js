@@ -494,7 +494,7 @@ function renderLogin() {
   const approvedCnt = (S.users || []).filter((x) => x.status === "approved").length;
   const maxU = (S.cfg && S.cfg.maxUsers) || 10;
 
-  const googleIcon = `<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#fff" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.5z"/><path fill="#fff" fill-opacity=".85" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.9v2.7A10 10 0 0 0 12 22z"/><path fill="#fff" fill-opacity=".7" d="M6.3 13.8a6 6 0 0 1 0-3.6V7.5H2.9a10 10 0 0 0 0 9l3.4-2.7z"/><path fill="#fff" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 2.9 7.5l3.4 2.7C7.1 7.8 9.4 6 12 6z"/></svg>`;
+  const googleIcon = `<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#2f8a4c" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.5z"/><path fill="#2f8a4c" fill-opacity=".85" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.9v2.7A10 10 0 0 0 12 22z"/><path fill="#2f8a4c" fill-opacity=".7" d="M6.3 13.8a6 6 0 0 1 0-3.6V7.5H2.9a10 10 0 0 0 0 9l3.4-2.7z"/><path fill="#2f8a4c" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 2.9 7.5l3.4 2.7C7.1 7.8 9.4 6 12 6z"/></svg>`;
 
   const formIn = `
     <form onsubmit="event.preventDefault();doEmailLogin()">
@@ -515,7 +515,7 @@ function renderLogin() {
       <button type="submit" class="btn w" style="margin-top:4px">Masuk</button>
     </form>
     <div class="divider">atau</div>
-    <button type="button" class="btn s w" onclick="doGoogleDemo()">${googleIcon.replace(/#fff/g, "#2f8a4c")} Masuk dengan Google</button>`;
+    <button type="button" class="btn s w" onclick="doGoogleDemo()">${googleIcon} Masuk dengan Google</button>`;
 
   const formUp = `
     <form onsubmit="event.preventDefault();doRegister()">
@@ -610,36 +610,10 @@ async function doGoogleDemo() {
 }
 
 async function doEmailLogin() {
-   async function doEmailLogin() {
   const email = $("le").value.trim().toLowerCase();
   const pass = $("lp").value;
   if (!/.+@.+\..+/.test(email)) { authErr = "Format email belum benar."; return renderLogin(); }
   if (pass.length < 6) { authErr = "Kata sandi minimal 6 karakter."; return renderLogin(); }
-
-  if (email === "admin@siapasn.id" && pass === "admin123") {
-    authErr = "";
-    S.logged = 1;
-    S.isAdmin = 1;
-    tab = "admin";
-    toast("Masuk sebagai Admin");
-    render();
-    return;
-  }
-
-async function doGoogleDemo() {
-  if (typeof isCloudReady === "function" && isCloudReady()) {
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin }
-    });
-    if (error) {
-      authErr = "Gagal login Google: " + error.message;
-      renderLogin();
-    }
-    return;
-  }
-  toast("Supabase belum siap.");
-}
 
   if (email === "admin@siapasn.id" && pass === "admin123") {
     authErr = "";
@@ -992,11 +966,11 @@ const STAGES = {
     { id: "s1", t: "Gerbang TWK", d: "Pilar negara, UUD 1945, integritas, merit. Lulus stage: akurasi ≥ 60%.", cat: "TWK" },
     { id: "s2", t: "Lembah TIU", d: "Deret angka, silogisme, aritmetika, verbal.", cat: "TIU" },
     { id: "s3", t: "Pos TKP", d: "Pelayanan publik, kerja tim, anti gratifikasi.", cat: "TKP" },
-    { id: "s4", t: "Boss CAT SKD", d: "Simulasi 24 soal berskala 550. Lulus bila TWK, TIU, dan TKP melewati ambang batas.", boss: "SKD" }
+    { id: "s4", t: "Boss CAT SKD", d: "Simulasi hingga 110 soal (30 TWK, 35 TIU, 45 TKP) berskala 550. Lulus bila semua ambang batas terpenuhi.", boss: "SKD" }
   ],
   SKB: [
     { id: "b1", t: "Regulasi ASN", d: "UU 20/2023, PP 49/2018, PP 94/2021, BerAKHLAK.", cat: "SKB" },
-    { id: "b2", t: "Boss CAT SKB", d: "Simulasi 8 soal berskala 500 (estimasi latihan). Lulus bila skor ≥ 60%.", boss: "SKB" }
+    { id: "b2", t: "Boss CAT SKB", d: "Simulasi CAT SKB berskala 500 (estimasi latihan). Lulus bila skor ≥ 60%.", boss: "SKB" }
   ]
 };
 
@@ -1133,12 +1107,12 @@ function renderArena() {
     </div>
     <div class="card">
       <h2>Simulasi CAT SKD</h2>
-      <p class="mu" style="margin-bottom:10px">24 soal (8 TWK, 8 TIU, 8 TKP), 22 menit. Disetarakan ke skala resmi 550.</p>
+      <p class="mu" style="margin-bottom:10px">Format BKN: hingga 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, skala resmi 550.</p>
       <button class="btn g w" onclick="startCat('SKD')">Mulai Simulasi SKD</button>
     </div>
     <div class="card">
       <h2>Simulasi CAT SKB</h2>
-      <p class="mu" style="margin-bottom:10px">8 soal regulasi ASN, 10 menit, skala estimasi 500.</p>
+      <p class="mu" style="margin-bottom:10px">Hingga 100 soal regulasi ASN, 90 menit, skala estimasi 500.</p>
       <button class="btn s w" onclick="startCat('SKB')">Mulai Simulasi SKB</button>
     </div>`;
 }
@@ -1379,15 +1353,21 @@ function finishArena() {
 const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 function startCat(kind, stg = null) {
-  const byCat = (c, n) => shuffle(getAllQuestions().filter((q) => q.c === c)).slice(0, n);
+  const byCat = (c, target) => {
+    const pool = shuffle(getAllQuestions().filter((q) => q.c === c));
+    return pool.slice(0, Math.min(target, pool.length));
+  };
+  const qs = kind === "SKD"
+    ? [...byCat("TWK", 30), ...byCat("TIU", 35), ...byCat("TKP", 45)]
+    : byCat("SKB", 100);
   C = {
     k: kind,
     stg,
-    qs: kind === "SKD" ? [...byCat("TWK", 8), ...byCat("TIU", 8), ...byCat("TKP", 8)] : byCat("SKB", 8),
+    qs,
     i: 0,
     a: {},
     d: {},
-    rem: kind === "SKD" ? 1320 : 600
+    rem: kind === "SKD" ? 6000 : 5400 // 100 menit SKD, 90 menit SKB
   };
   updateShell();
   clearInterval(catTimer);
@@ -1456,12 +1436,12 @@ function finishCat() {
   let pass = false;
   let tot = 0;
   if (c.k === "SKD") {
-    ["TWK", "TIU", "TKP"].forEach((k) => { scores[k] = Math.round((raw[k] / (cnt[k] * 5)) * MAX_SCORE[k]); });
+    ["TWK", "TIU", "TKP"].forEach((k) => { scores[k] = cnt[k] ? Math.round((raw[k] / (cnt[k] * 5)) * MAX_SCORE[k]) : 0; });
     tot = scores.TWK + scores.TIU + scores.TKP;
     pass = ["TWK", "TIU", "TKP"].every((k) => scores[k] >= PG[k]);
     S.hist.push({ k: "SKD", d: todayStr(), twk: scores.TWK, tiu: scores.TIU, tkp: scores.TKP, tot, pass });
   } else {
-    tot = Math.round((raw.SKB / (cnt.SKB * 5)) * 500);
+    tot = cnt.SKB ? Math.round((raw.SKB / (cnt.SKB * 5)) * 500) : 0;
     pass = tot >= 300;
     S.hist.push({ k: "SKB", d: todayStr(), tot, pass });
   }
@@ -1523,19 +1503,12 @@ function finishCat() {
 }
 
 /* =====================================================================
-11. LIGA
+11. LIGA (REAL USER TERDAFTAR — TANPA BOT)
    ===================================================================== */
-const BOTS = [
-  ["Fajar", 1, 2210, 410], ["Intan", 3, 1840, 360], ["Risky", 2, 1420, 300],
-  ["Dewi", 0, 1160, 250], ["Bagas", 2, 980, 190], ["Salsa", 3, 760, 150],
-  ["Rangga", 1, 540, 110], ["Nadia", 0, 380, 70], ["Yoga", 2, 220, 40]
-];
-
 function renderLiga() {
   const isWeek = ligaMode === "w";
   const approvedUsers = (S.users || []).filter((u) => u.status === "approved");
 
-  // Bangun daftar murni dari user terdaftar (real)
   let list = approvedUsers.map((u) => {
     const isMe = S.u && u.email.toLowerCase() === S.u.email.toLowerCase();
     return {
@@ -1548,7 +1521,6 @@ function renderLiga() {
     };
   });
 
-  // Pastikan user aktif tetap tampil meski belum tersinkron di S.users
   if (S.u && !list.some((x) => x.me)) {
     list.push({
       n: S.u.name + " (Kamu)",
@@ -1607,7 +1579,7 @@ function openLeagueProfile(i) {
 }
 
 /* =====================================================================
-12. PROFIL, LENCANA, LEMARI & TOKO
+12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PEMANDANGAN)
    ===================================================================== */
 const BADGES = [
   ["Pemula", "Selesaikan 1 game", () => S.gm, 1],
@@ -1636,13 +1608,26 @@ function renderProfile() {
 
   $("app").innerHTML = `
     ${S.cfg && S.cfg.announcement ? `<div class="ann-banner">📢 ${S.cfg.announcement}</div>` : ""}
-    <div class="card lead">
-      <div class="row sb nw"><span></span><button class="btn s sm" onclick="go('set')">${ic("gear", 16)} Pengaturan</button></div>
-      <div style="display:flex;justify-content:center;margin-top:6px">${avatarHtml(140, "happy")}</div>
-      <h1 style="text-align:center">${u.name}</h1>
-      <p class="mu" style="text-align:center">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
-      <div class="bar" style="margin:10px 0 2px;background:rgba(255,255,255,.25)"><i style="width:${(S.xp % 300) / 3}%;background:var(--go)"></i></div>
-      <p class="mu" style="text-align:center">${S.xp % 300}/300 XP ke level berikutnya</p>
+    <div class="scene" style="margin-bottom:12px;padding:12px 14px 16px">
+      <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <circle cx="332" cy="48" r="24" fill="#ffd966"/>
+        <path d="M0 175Q95 125 200 170T400 155V260H0Z" fill="#a8cf9f"/>
+        <path d="M0 205Q120 165 255 204T400 188V260H0Z" fill="#6fae71"/>
+        <path d="M0 232Q150 208 300 234T400 222V260H0Z" fill="#2f8a4c"/>
+        <g fill="#fff" opacity=".88">
+          <ellipse cx="78" cy="46" rx="28" ry="9"/>
+          <ellipse cx="102" cy="40" rx="18" ry="8"/>
+          <ellipse cx="242" cy="72" rx="24" ry="7"/>
+        </g>
+      </svg>
+      <div style="position:relative;z-index:1">
+        <div class="row sb nw"><span></span><button class="btn s sm" onclick="go('set')">${ic("gear", 16)} Pengaturan</button></div>
+        <div style="display:flex;justify-content:center;margin-top:4px">${avatarHtml(136, "happy")}</div>
+        <h1 style="text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35)">${u.name}</h1>
+        <p class="mu" style="text-align:center;color:#f0fdf4;text-shadow:0 1px 4px rgba(0,0,0,.35)">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
+        <div class="bar" style="margin:10px 0 2px;background:rgba(255,255,255,.32)"><i style="width:${(S.xp % 300) / 3}%;background:var(--go)"></i></div>
+        <p class="mu" style="text-align:center;color:#f0fdf4">${S.xp % 300}/300 XP ke level berikutnya</p>
+      </div>
     </div>
 
     <div class="g3" style="margin-bottom:12px">
