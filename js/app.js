@@ -610,6 +610,21 @@ async function doGoogleDemo() {
 }
 
 async function doEmailLogin() {
+   async function doEmailLogin() {
+  const email = $("le").value.trim().toLowerCase();
+  const pass = $("lp").value;
+  if (!/.+@.+\..+/.test(email)) { authErr = "Format email belum benar."; return renderLogin(); }
+  if (pass.length < 6) { authErr = "Kata sandi minimal 6 karakter."; return renderLogin(); }
+
+  if (email === "admin@siapasn.id" && pass === "admin123") {
+    authErr = "";
+    S.logged = 1;
+    S.isAdmin = 1;
+    tab = "admin";
+    toast("Masuk sebagai Admin");
+    render();
+    return;
+  }
 
 async function doGoogleDemo() {
   if (typeof isCloudReady === "function" && isCloudReady()) {
