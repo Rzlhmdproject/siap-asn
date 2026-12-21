@@ -612,11 +612,20 @@ function doGoogleDemo() {
   render();
 }
 
-async function doEmailLogin() {
-  const email = $("le").value.trim().toLowerCase();
-  const pass = $("lp").value;
-  if (!/.+@.+\..+/.test(email)) { authErr = "Format email belum benar."; return renderLogin(); }
-  if (pass.length < 6) { authErr = "Kata sandi minimal 6 karakter."; return renderLogin(); }
+async function doGoogleDemo() {
+  if (typeof isCloudReady === "function" && isCloudReady()) {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) {
+      authErr = "Gagal login Google: " + error.message;
+      renderLogin();
+    }
+    return;
+  }
+  toast("Supabase belum siap.");
+}
 
   if (email === "admin@siapasn.id" && pass === "admin123") {
     authErr = "";
