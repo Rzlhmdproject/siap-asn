@@ -1,0 +1,112 @@
+/* =====================================================================
+   INTEGRASI SUPABASE (SINKRONISASI CLOUD)
+   ===================================================================== */
+const SUPABASE_URL = "https://ufzocnqbgcsjtrhfkdqx.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_pENsY7yW6vsfchR6KVXWag_WPMVCvmg";
+
+const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("GANTI_"))
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+const isCloudReady = () => Boolean(sb);
+
+// Tarik konfigurasi global, bank soal kustom, dan daftar user dari Supabase
+async function syncFromSupabase() {
+  if (!isCloudReady()) return false;
+  try {
+    const [cfgRes, qRes, uRes] = await Promise.all([
+      sb.from("app_config").select("*").eq("id", 1).maybeSingle(),
+      sb.from("questions").select("*").order("id", { ascending: true }),
+      sb.from("users").select("id,email,name,pos,ins,skin,status,xp,coin,streak,target,exam_date,created_at").order("created_at", { ascending: false })
+    ]);
+
+    if (cfgRes.data) {
+      S.cfg.maxUsers = cfgRes.data.max_users ?? S.cfg.maxUsers;
+      S.cfg.announcement = cfgRes.data.announcement ?? "";
+      S.cfg.defaultExam = cfgRes.data.default_exam ?? "";
+    }
+
+    if (Array.isArray(qRes.data) && qRes.data.length) {
+      S.customQ = qRes.data.map((r) => ({
+        id: r.id, c: r.c, s: r.s, q: r.q, o: r.o,
+        ...(r.c === "TKP" ? { k: r.k } : { a: r.a }),
+        w: r.w || ""
+      }));
+    }
+
+    if (Array.isArray(uRes.data)) {
+      S.users = uRes.data.map((u) => ({
+        id: u.id, name: u.name, email: u.email, pos: u.pos || "",
+        ins: u.ins || "", skin: u.skin || 0, status: u.status || "pending",
+        xp: u.xp || 0, coin: u.coin ?? 80, streak: u.streak || 0
+      }));
+    }
+
+    if (typeof saveState === "function") saveState();
+    return true;
+  } catch (err) {
+    console.warn("Gagal sinkronisasi Supabase:", err);
+    return false;
+  }
+}
+
+// Simpan progres user aktif ke Supabase
+async function pushUserToSupabase() {
+  if (!isCloudReady() || !S.u || !S.u.email || S.isAdmin) return;
+  try {
+    await sb.from("users").upsert({
+      email: S.u.email.toLowerCase(),
+      name: S.u.name,
+      pos: S.u.pos || "",
+      ins: S.u.ins || "",
+      skin: S.u.skin || 0,
+      xp: S.xp || 0,
+      coin: S.coin ?? 80,
+      streak: S.sk?.n || 0,
+      target: S.u.target || 410,
+      exam_date: S.u.exam || null,
+      progress: typeof extractProgress === "function" ? extractProgress(S) : {}
+    }, { onConflict: "email" });
+  } catch (err) {
+    console.warn("Gagal push progres ke Supabase:", err);
+  }
+}
+
+// Simpan pengaturan global dari Admin ke Supabase
+async function pushConfigToSupabase() {
+  if (!isCloudReady()) return;
+  try {
+    await sb.from("app_config").upsert({
+      id: 1,
+      max_users: S.cfg.maxUsers || 10,
+      announcement: S.cfg.announcement || "",
+      default_exam: S.cfg.defaultExam || null,
+      updated_at: new Date().toISOString()
+    });
+  } catch (err) {
+    console.warn("Gagal simpan config ke Supabase:", err);
+  }
+}
+
+// Simpan soal baru dari Admin ke Supabase
+async function pushQuestionToSupabase(qObj) {
+  if (!isCloudReady()) return;
+  try {
+    await sb.from("questions").upsert({
+      id: qObj.id, c: qObj.c, s: qObj.s, q: qObj.q, o: qObj.o,
+      a: qObj.c === "TKP" ? null : qObj.a,
+      k: qObj.c === "TKP" ? qObj.k : null,
+      w: qObj.w || ""
+    });
+  } catch (err) {
+    console.warn("Gagal simpan soal ke Supabase:", err);
+  }
+}
+
+// Otomatis tarik data terbaru saat aplikasi pertama kali dibuka
+window.addEventListener("DOMContentLoaded", async () => {
+  if (isCloudReady()) {
+    const ok = await syncFromSupabase();
+    if (ok && typeof render === "function") render();
+  }
+});
