@@ -7,14 +7,16 @@ const SUPABASE_ANON_KEY = "sb_publishable_pENsY7yW6vsfchR6KVXWag_WPMVCvmg";
 const sb =
   window.supabase &&
   SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_URL.includes("GANTI_DENGAN")
+  !SUPABASE_URL.includes("GANTI_DENGAN") &&
+  SUPABASE_ANON_KEY &&
+  !SUPABASE_ANON_KEY.includes("ISI_DENGAN")
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null;
 
 const isCloudReady = () => !!sb;
 
 /* ---------------------------------------------------------------------
-   1. SINKRONISASI DATA USER AKTIF → SUPABASE
+1. SINKRONISASI DATA USER AKTIF → SUPABASE
    --------------------------------------------------------------------- */
 async function pushUserToSupabase() {
   if (!isCloudReady() || !S.u || !S.u.email || S.isAdmin) return;
@@ -52,7 +54,7 @@ async function pushUserToSupabase() {
 }
 
 /* ---------------------------------------------------------------------
-   2. TARIK DATA USER, BANK SOAL (DENGAN target_pos) & PENGATURAN
+2. TARIK DATA USER, BANK SOAL (DENGAN target_pos) & PENGATURAN
    --------------------------------------------------------------------- */
 async function pullFromSupabase() {
   if (!isCloudReady()) return;
@@ -64,7 +66,9 @@ async function pullFromSupabase() {
     ]);
 
     // 2a. Daftar User Real (Liga & Admin)
-    if (Array.isArray(uRes.data)) {
+    if (uRes.error) {
+      console.warn("Supabase load users gagal:", uRes.error.message);
+    } else if (Array.isArray(uRes.data)) {
       S.users = uRes.data.map((r) => ({
         id: r.id || "u_" + r.email,
         name: r.name || "",
@@ -104,7 +108,9 @@ async function pullFromSupabase() {
     }
 
     // 2b. Bank Soal (mendukung filter target_pos dinamis untuk SKB)
-    if (Array.isArray(qRes.data) && qRes.data.length) {
+    if (qRes.error) {
+      console.warn("Supabase load questions gagal:", qRes.error.message);
+    } else if (Array.isArray(qRes.data) && qRes.data.length) {
       S.customQ = qRes.data.map((r) => ({
         id: r.id,
         c: r.c,
@@ -117,8 +123,12 @@ async function pullFromSupabase() {
       }));
     }
 
-    // 2c. Pengaturan Global Admin
-    if (cRes.data) {
+    // 2c. Pengaturan Global Admin (aman meski tabel config belum ada / kosong)
+    if (cRes.error) {
+      if (cRes.status !== 404) {
+        console.warn("Supabase load config gagal:", cRes.error.message);
+      }
+    } else if (cRes.data) {
       S.cfg = {
         ...S.cfg,
         maxUsers: Number(cRes.data.max_users) || S.cfg.maxUsers,
@@ -137,7 +147,7 @@ async function pullFromSupabase() {
 }
 
 /* ---------------------------------------------------------------------
-   3. SIMPAN / HAPUS SOAL KE SUPABASE (ADMIN PANEL)
+3. SIMPAN / HAPUS SOAL KE SUPABASE (ADMIN PANEL)
    --------------------------------------------------------------------- */
 async function pushQuestionToSupabase(qObj) {
   if (!isCloudReady() || !qObj) return;
@@ -175,7 +185,7 @@ async function deleteQuestionFromSupabase(qId) {
 }
 
 /* ---------------------------------------------------------------------
-   4. UPDATE STATUS USER & PENGATURAN ADMIN
+4. UPDATE STATUS USER & PENGATURAN ADMIN
    --------------------------------------------------------------------- */
 async function updateUserStatusInSupabase(email, status) {
   if (!isCloudReady() || !email) return;
@@ -212,7 +222,7 @@ async function pushConfigToSupabase(cfg) {
 }
 
 /* ---------------------------------------------------------------------
-   5. INISIALISASI SESI GOOGLE OAUTH & REALTIME LOAD
+5. INISIALISASI SESI GOOGLE OAUTH & REALTIME LOAD
    --------------------------------------------------------------------- */
 async function initSupabaseSession() {
   if (!isCloudReady()) return;
