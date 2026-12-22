@@ -170,7 +170,7 @@ let adminTab = "users";
 let adminQFilter = "ALL";
 let lastBugReport = null;
 let catMapTab = "ALL";
-let revFilter = "WRONG";
+let revFilter = "WRONG"; // "WRONG" | "OK" | "ALL"
 let revCat = "ALL";
 let lastCatReview = null;
 let lastArenaReview = null;
@@ -227,38 +227,8 @@ function addXP(amount) {
 }
 
 /* =====================================================================
-4. MASKOT RUBI (SERAGAM KORPRI MODERN) & LATAR ISTANA GARUDA IKN
+4. MASKOT RUBI (COWOK / CEWEK / BERHIJAB) & LATAR PERKOTAAN
    ===================================================================== */
-function injectSceneStyles() {
-  if ($("sa-scene-css")) return;
-  const st = document.createElement("style");
-  st.id = "sa-scene-css";
-  st.textContent = `
-    @keyframes cloudDrift {
-      0% { transform: translateX(0px); }
-      50% { transform: translateX(14px); }
-      100% { transform: translateX(0px); }
-    }
-    @keyframes sunGlow {
-      0%, 100% { opacity: 0.28; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.08); }
-    }
-    @keyframes rubiWave {
-      0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(-16deg); }
-      50% { transform: rotate(8deg); }
-      75% { transform: rotate(-12deg); }
-    }
-    .ikn-cloud-1 { animation: cloudDrift 14s ease-in-out infinite; }
-    .ikn-cloud-2 { animation: cloudDrift 18s ease-in-out infinite reverse; }
-    .ikn-sun-halo { transform-origin: 332px 54px; animation: sunGlow 5s ease-in-out infinite; }
-    .rubi-arm-wave { transform-origin: 44px 102px; animation: rubiWave 3.2s ease-in-out infinite; }
-    body.rm .ikn-cloud-1, body.rm .ikn-cloud-2, body.rm .ikn-sun-halo, body.rm .rubi-arm-wave { animation: none !important; }
-  `;
-  document.head.appendChild(st);
-}
-injectSceneStyles();
-
 function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
   const p = SKINS[skinIdx] || SKINS[0];
   const gid = "fg" + (++avatarUid);
@@ -281,63 +251,68 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
   }[mood] || "";
 
   return `
-    <svg viewBox="0 0 140 154" style="filter:drop-shadow(0 8px 14px rgba(15,23,42,.26))">
+    <svg viewBox="0 0 140 154" style="filter:drop-shadow(0 6px 10px rgba(15,23,42,.22))">
       <defs>
         <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="${p.body}"/>
-          <stop offset="1" stop-color="${p.dark}" stop-opacity=".92"/>
+          <stop offset="1" stop-color="${p.dark}" stop-opacity=".9"/>
         </linearGradient>
-        <pattern id="${gid}_korpri" width="12" height="12" patternUnits="userSpaceOnUse">
-          <rect width="12" height="12" fill="#1d4ed8"/>
-          <path d="M6 1L11 6L6 11L1 6Z" fill="none" stroke="#bfdbfe" stroke-width="1" opacity=".85"/>
-          <circle cx="6" cy="6" r="1.4" fill="#eff6ff"/>
-          <path d="M0 0L2 2M12 0L10 2M0 12L2 10M12 12L10 10" stroke="#93c5fd" stroke-width=".9"/>
+        <linearGradient id="${gid}_suit" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1e3a5f"/>
+          <stop offset="1" stop-color="#0f172a"/>
+        </linearGradient>
+        <pattern id="${gid}_kp" width="10" height="10" patternUnits="userSpaceOnUse">
+          <rect width="10" height="10" fill="#1d4ed8"/>
+          <path d="M5 1L9 5L5 9L1 5Z" fill="none" stroke="#dbeafe" stroke-width=".9" opacity=".85"/>
+          <circle cx="5" cy="5" r="1.2" fill="#93c5fd"/>
         </pattern>
       </defs>
 
-      <ellipse cx="70" cy="145" rx="34" ry="5" fill="rgba(15,23,42,.24)"/>
+      <ellipse cx="70" cy="145" rx="36" ry="5.5" fill="rgba(15,23,42,.22)"/>
 
       ${has("aura") ? `<g fill="#fbbf24"><path d="M14 36l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z"/><path d="M124 22l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z"/><circle cx="116" cy="58" r="2.5"/></g>` : ""}
 
       <g class="bd">
         ${has("cape") ? `<path d="M44 98Q70 156 96 98L110 144Q70 158 30 144Z" fill="#1e40af" stroke="#0f172a" stroke-width="2.2"/>` : ""}
 
-        <!-- Ekor Rubi -->
         <g class="tl">
           <path d="M96 116Q144 114 134 62Q114 68 103 100Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.4" stroke-linejoin="round"/>
           <path d="M132 64Q141 74 135 89Q123 92 119 84Q128 80 132 64Z" fill="#ffffff"/>
         </g>
 
-        <!-- Sepatu & Celana -->
-        <rect x="47" y="128" width="16" height="10" rx="3" fill="#0f172a"/>
-        <rect x="77" y="128" width="16" height="10" rx="3" fill="#0f172a"/>
-        <ellipse cx="55" cy="139" rx="12" ry="5.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
-        <ellipse cx="85" cy="139" rx="12" ry="5.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="55" cy="139" rx="12" ry="6" fill="#0f172a"/>
+        <ellipse cx="85" cy="139" rx="12" ry="6" fill="#0f172a"/>
+        <path d="M48 137Q55 135 61 137" stroke="#475569" stroke-width="1.4" fill="none"/>
+        <path d="M78 137Q85 135 91 137" stroke="#475569" stroke-width="1.4" fill="none"/>
 
-        <!-- Kemeja Batik Korpri -->
-        <path d="M43 96 Q70 105 97 96 L101 127 Q99 133 90 134 L50 134 Q41 133 39 127 Z" fill="url(#${gid}_korpri)" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M43 96 Q70 105 97 96 L101 127 Q99 134 90 135 L50 135 Q41 134 39 127 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M56 97 L84 97 L78 133 L62 133 Z" fill="url(#${gid}_kp)"/>
         <path d="M55 96 L70 108 L85 96 L70 101 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".9"/>
-        <line x1="70" y1="106" x2="70" y2="133" stroke="#0f172a" stroke-width="1.2" opacity=".45"/>
 
-        <!-- Lengan Kiri (Melambai Halus) -->
-        <g class="rubi-arm-wave">
-          <path d="M44 99 L27 89 Q24 98 33 105 L46 109 Z" fill="url(#${gid}_korpri)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="28" cy="91" r="6" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
-        </g>
+        ${isFem
+          ? `<g fill="#f43f5e" stroke="#9f1239" stroke-width=".9" stroke-linejoin="round">
+               <polygon points="70,106 60,101 60,111"/>
+               <polygon points="70,106 80,101 80,111"/>
+               <circle cx="70" cy="106" r="2.8" fill="#fb7185"/>
+             </g>`
+          : `<path d="M67 104 L73 104 L74 123 L70 128 L66 123 Z" fill="#ef4444" stroke="#991b1b" stroke-width=".8"/>`
+        }
 
-        <!-- Lengan Kanan -->
-        <path d="M96 99 L109 116 Q106 124 97 121 L90 109 Z" fill="url(#${gid}_korpri)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
-        <circle cx="104" cy="119" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
+        <path d="M43 96 L59 96 L64 119 L49 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
+        <path d="M97 96 L81 96 L76 119 L91 112 Z" fill="#172554" stroke="#0f172a" stroke-width="1.4"/>
 
-        <!-- Pin Korpri Emas & ID Card -->
-        <circle cx="83" cy="110" r="3.4" fill="#fbbf24" stroke="#92400e" stroke-width="1.1"/>
-        <circle cx="83" cy="110" r="1.2" fill="#1e3a5f"/>
-        <rect x="49" y="114" width="12" height="9" rx="1.8" fill="#f8fafc" stroke="#334155" stroke-width=".9"/>
+        <path d="M44 99 L32 117 Q35 125 44 122 L50 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M96 99 L108 117 Q105 125 96 122 L90 109 Z" fill="url(#${gid}_suit)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="37" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
+        <circle cx="103" cy="120" r="5.5" fill="${p.belly}" stroke="${p.dark}" stroke-width="1.7"/>
+
+        <circle cx="84" cy="111" r="3.6" fill="#fbbf24" stroke="#92400e" stroke-width="1.1"/>
+        <circle cx="84" cy="111" r="1.4" fill="#1e3a5f"/>
+        <rect x="49" y="114" width="12" height="8" rx="1.6" fill="#f8fafc" stroke="#334155" stroke-width=".9"/>
         <rect x="51" y="116" width="4" height="4" rx=".8" fill="#2563eb"/>
         <rect x="56.5" y="116.5" width="3" height="1.2" fill="#94a3b8"/>
-        <rect x="56.5" y="119" width="2.4" height="1" fill="#94a3b8"/>
+        <rect x="56.5" y="118.8" width="2.4" height="1" fill="#94a3b8"/>
 
-        <!-- Kepala Rubi -->
         <g class="hd">
           <g class="er">
             <path d="M36 58L23 13L62 37Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="2.5" stroke-linejoin="round"/>
@@ -354,6 +329,7 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
           <path d="${g === "h" ? "M36 72Q52 61 70 76Q88 61 104 72Q97 96 70 96Q43 96 36 72Z" : "M32 71Q50 59 70 76Q90 59 108 71Q101 98.5 70 98.5Q39 98.5 32 71Z"}" fill="${p.belly}"/>
 
           ${g === "h" ? `<path d="M40 91Q70 108 100 91Q88 109 70 109Q52 109 40 91Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.4"/>` : ""}
+
           ${g === "m" ? `<path d="M62 36Q67 27 74 34Q79 29 82 37Q72 39 62 36Z" fill="url(#${gid})" stroke="${p.dark}" stroke-width="1.8" stroke-linejoin="round"/>` : ""}
           ${g === "f" ? `
             <g transform="translate(94,40) rotate(22)" fill="#f43f5e" stroke="#9f1239" stroke-width="1.1" stroke-linejoin="round">
@@ -362,8 +338,8 @@ function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
               <circle cx="0" cy="0" r="2.8" fill="#fb7185"/>
             </g>` : ""}
 
-          <ellipse cx="45" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".62" : ".44"}"/>
-          <ellipse cx="95" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".62" : ".44"}"/>
+          <ellipse cx="45" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".6" : ".42"}"/>
+          <ellipse cx="95" cy="80" rx="6.5" ry="4" fill="#fb7185" opacity="${isFem ? ".6" : ".42"}"/>
 
           <g class="bk2">
             <ellipse cx="53.5" cy="67" rx="9" ry="10.8" fill="#ffffff" stroke="${p.dark}" stroke-width="1.6"/>
@@ -394,99 +370,48 @@ function citySceneSvg() {
   return `
     <svg viewBox="0 0 400 280" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
       <defs>
-        <linearGradient id="iknSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#0284c7"/>
-          <stop offset="0.48" stop-color="#7dd3fc"/>
-          <stop offset="1" stop-color="#fef9c3"/>
-        </linearGradient>
-        <linearGradient id="iknGlass" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#e0f2fe"/>
-          <stop offset="1" stop-color="#38bdf8"/>
-        </linearGradient>
-        <linearGradient id="iknPath" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#f1f5f9"/>
-          <stop offset="1" stop-color="#cbd5e1"/>
+        <linearGradient id="skyCity" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0ea5e9"/>
+          <stop offset="0.6" stop-color="#bae6fd"/>
+          <stop offset="1" stop-color="#fef3c7"/>
         </linearGradient>
       </defs>
-
-      <!-- Langit -->
-      <rect width="400" height="280" fill="url(#iknSky)"/>
-
-      <!-- Matahari & Halo Animasi -->
-      <circle class="ikn-sun-halo" cx="332" cy="54" r="42" fill="#fef08a" opacity=".32"/>
-      <circle cx="332" cy="54" r="22" fill="#fde047"/>
-
-      <!-- Awan Bergerak -->
-      <g class="ikn-cloud-1" fill="#ffffff" opacity=".88">
-        <ellipse cx="68" cy="48" rx="34" ry="10"/>
-        <ellipse cx="96" cy="40" rx="22" ry="9"/>
-        <ellipse cx="44" cy="46" rx="18" ry="7"/>
+      <rect width="400" height="280" fill="url(#skyCity)"/>
+      <circle cx="332" cy="52" r="24" fill="#fde047"/>
+      <circle cx="332" cy="52" r="34" fill="#fde047" opacity=".25"/>
+      <g fill="#ffffff" opacity=".88">
+        <ellipse cx="76" cy="48" rx="30" ry="9"/>
+        <ellipse cx="102" cy="41" rx="19" ry="8"/>
+        <ellipse cx="235" cy="70" rx="26" ry="8"/>
       </g>
-      <g class="ikn-cloud-2" fill="#ffffff" opacity=".76">
-        <ellipse cx="264" cy="72" rx="28" ry="8"/>
-        <ellipse cx="286" cy="66" rx="18" ry="7"/>
+      <g fill="#94a3b8" opacity=".55">
+        <rect x="8" y="138" width="42" height="142" rx="2"/>
+        <rect x="58" y="110" width="48" height="170" rx="2"/>
+        <rect x="148" y="128" width="44" height="152" rx="2"/>
+        <rect x="232" y="102" width="54" height="178" rx="2"/>
+        <rect x="318" y="122" width="58" height="158" rx="2"/>
       </g>
-
-      <!-- Siluet Kota Hijau Jauh -->
-      <g fill="#64748b" opacity=".28">
-        <rect x="6" y="136" width="38" height="104" rx="3"/>
-        <rect x="356" y="128" width="40" height="112" rx="3"/>
+      <g fill="#334155">
+        <rect x="28" y="148" width="50" height="132" rx="3"/>
+        <rect x="88" y="96" width="56" height="184" rx="3"/>
+        <polygon points="108,96 116,74 124,96" fill="#1e293b"/>
+        <rect x="172" y="118" width="58" height="162" rx="3"/>
+        <rect x="256" y="136" width="52" height="144" rx="3"/>
+        <rect x="336" y="108" width="50" height="172" rx="3"/>
       </g>
-
-      <!-- Gedung Kaca Samping Kiri & Kanan -->
-      <g>
-        <rect x="18" y="124" width="46" height="112" rx="3" fill="url(#iknGlass)" stroke="#0284c7" stroke-width="1"/>
-        <path d="M24 134h34M24 146h34M24 158h34M24 170h34M24 182h34M24 194h34" stroke="#ffffff" stroke-width="1.2" opacity=".75"/>
-        <rect x="334" y="116" width="48" height="120" rx="3" fill="url(#iknGlass)" stroke="#0284c7" stroke-width="1"/>
-        <path d="M340 128h36M340 140h36M340 152h36M340 164h36M340 176h36M340 188h36" stroke="#ffffff" stroke-width="1.2" opacity=".75"/>
+      <g fill="#fef08a" opacity=".78">
+        <rect x="98" y="108" width="7" height="10" rx="1"/><rect x="112" y="108" width="7" height="10" rx="1"/><rect x="126" y="108" width="7" height="10" rx="1"/>
+        <rect x="98" y="126" width="7" height="10" rx="1"/><rect x="126" y="126" width="7" height="10" rx="1"/>
+        <rect x="98" y="144" width="7" height="10" rx="1"/><rect x="112" y="144" width="7" height="10" rx="1"/>
+        <rect x="182" y="132" width="8" height="10" rx="1"/><rect x="197" y="132" width="8" height="10" rx="1"/><rect x="212" y="132" width="8" height="10" rx="1"/>
+        <rect x="182" y="150" width="8" height="10" rx="1"/><rect x="212" y="150" width="8" height="10" rx="1"/>
+        <rect x="38" y="162" width="7" height="9" rx="1"/><rect x="52" y="162" width="7" height="9" rx="1"/>
+        <rect x="266" y="150" width="7" height="9" rx="1"/><rect x="282" y="150" width="7" height="9" rx="1"/>
+        <rect x="346" y="124" width="7" height="10" rx="1"/><rect x="362" y="124" width="7" height="10" rx="1"/>
       </g>
-
-      <!-- Istana Garuda (Pusat Ikonik) -->
-      <g transform="translate(0, 8)">
-        <!-- Sayap Kiri -->
-        <path d="M198 150 Q146 112 96 106 Q116 146 130 190 L198 190 Z" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.4"/>
-        <path d="M188 154 Q146 122 108 118" fill="none" stroke="#93c5fd" stroke-width="1.4" opacity=".65"/>
-        <path d="M186 164 Q148 134 114 130" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity=".55"/>
-        <path d="M184 174 Q152 148 122 144" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity=".5"/>
-        <!-- Sayap Kanan -->
-        <path d="M202 150 Q254 112 304 106 Q284 146 270 190 L202 190 Z" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.4"/>
-        <path d="M212 154 Q254 122 292 118" fill="none" stroke="#93c5fd" stroke-width="1.4" opacity=".65"/>
-        <path d="M214 164 Q252 134 286 130" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity=".55"/>
-        <path d="M216 174 Q248 148 278 144" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity=".5"/>
-        <!-- Badan Tengah Istana -->
-        <rect x="148" y="156" width="104" height="44" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
-        <g fill="#334155" opacity=".7">
-          <rect x="158" y="164" width="6" height="36" rx="1"/>
-          <rect x="172" y="164" width="6" height="36" rx="1"/>
-          <rect x="186" y="164" width="6" height="36" rx="1"/>
-          <rect x="208" y="164" width="6" height="36" rx="1"/>
-          <rect x="222" y="164" width="6" height="36" rx="1"/>
-          <rect x="236" y="164" width="6" height="36" rx="1"/>
-        </g>
-        <path d="M196 156 L200 128 L204 156 Z" fill="#334155"/>
-      </g>
-
-      <!-- Perbukitan & Taman Hijau -->
-      <path d="M0 202 Q90 184 200 200 T400 192 V280 H0 Z" fill="#22c55e"/>
-      <path d="M0 218 Q120 206 200 218 T400 210 V280 H0 Z" fill="#16a34a"/>
-
-      <!-- Jalan Setapak Menuju Tengah -->
-      <polygon points="178,204 222,204 274,280 126,280" fill="url(#iknPath)"/>
-      <line x1="200" y1="204" x2="200" y2="280" stroke="#ffffff" stroke-width="2" stroke-dasharray="10 8" opacity=".75"/>
-
-      <!-- Pepohonan Rindang Kiri & Kanan -->
-      <g>
-        <circle cx="38" cy="216" r="22" fill="#15803d"/>
-        <circle cx="24" cy="224" r="16" fill="#166534"/>
-        <circle cx="72" cy="226" r="18" fill="#15803d"/>
-        <circle cx="362" cy="214" r="24" fill="#15803d"/>
-        <circle cx="330" cy="226" r="17" fill="#166534"/>
-        <circle cx="384" cy="224" r="15" fill="#166534"/>
-      </g>
-
-      <!-- Semak Depan Halus -->
-      <path d="M0 258 Q40 242 82 256 T130 280 H0 Z" fill="#14532d" opacity=".88"/>
-      <path d="M400 256 Q356 240 318 258 T270 280 H400 Z" fill="#14532d" opacity=".88"/>
+      <path d="M0 226Q100 214 200 224T400 218V280H0Z" fill="#16a34a"/>
+      <rect x="0" y="246" width="400" height="34" fill="#1e293b"/>
+      <line x1="0" y1="263" x2="400" y2="263" stroke="#f8fafc" stroke-width="2.5" stroke-dasharray="16 14" opacity=".65"/>
     </svg>`;
 }
 
@@ -737,11 +662,11 @@ function renderLogin() {
     <div class="auth-shell">
       <div class="scene" style="height:295px">
         ${citySceneSvg()}
-        <div style="position:absolute;left:0;right:0;top:16px;text-align:center;z-index:2">
-          <div style="font-size:11.5px;font-weight:900;color:#0f172a;letter-spacing:.16em;text-shadow:0 1px 6px rgba(255,255,255,.95)">LATIHAN CAT SKD &amp; SKB</div>
-          <h1 style="font-size:36px;color:#0c4a6e;margin-top:2px;text-shadow:0 2px 10px rgba(255,255,255,.95)">Siap ASN</h1>
+        <div style="position:absolute;left:0;right:0;top:14px;text-align:center">
+          <div style="font-size:11.5px;font-weight:900;color:#0f172a;letter-spacing:.14em;text-shadow:0 1px 4px rgba(255,255,255,.85)">LATIHAN CAT SKD &amp; SKB</div>
+          <h1 style="font-size:34px;color:#0f172a;margin-top:2px;text-shadow:0 2px 8px rgba(255,255,255,.9)">Siap ASN</h1>
         </div>
-        <div style="position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:2">${avatarHtml(136, "happy", regSkin, [], regGender)}</div>
+        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(136, "happy", regSkin, [], regGender)}</div>
       </div>
 
       <div class="card" style="margin-top:14px">
@@ -1927,7 +1852,7 @@ function openLeagueProfile(i) {
 }
 
 /* =====================================================================
-12. PROFIL, LENCANA, LEMARI & TOKO (LATAR ISTANA GARUDA IKN)
+12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PERKOTAAN)
    ===================================================================== */
 const BADGES = [
   ["Pemula", "Selesaikan 1 latihan", () => S.gm, 1],
