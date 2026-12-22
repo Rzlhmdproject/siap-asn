@@ -16,6 +16,27 @@ const sb =
 const isCloudReady = () => !!sb;
 
 /* ---------------------------------------------------------------------
+0. LOGIN GOOGLE OAUTH (REDIRECT OTOMATIS KE DOMAIN SAAT INI)
+   --------------------------------------------------------------------- */
+async function signInWithGoogle() {
+  if (!isCloudReady()) {
+    alert("Koneksi Supabase belum siap. Pastikan SUPABASE_ANON_KEY sudah diisi.");
+    return;
+  }
+  try {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+    if (error) console.warn("Supabase Google OAuth gagal:", error.message);
+  } catch (err) {
+    console.warn("Supabase Google OAuth error:", err);
+  }
+}
+
+/* ---------------------------------------------------------------------
 1. SINKRONISASI DATA USER AKTIF → SUPABASE
    --------------------------------------------------------------------- */
 async function pushUserToSupabase() {
@@ -125,7 +146,7 @@ async function pullFromSupabase() {
 
     // 2c. Pengaturan Global Admin (aman meski tabel config belum ada / kosong)
     if (cRes.error) {
-      if (cRes.status !== 404) {
+      if (cRes.status !== 404 && cRes.status !== 401) {
         console.warn("Supabase load config gagal:", cRes.error.message);
       }
     } else if (cRes.data) {
@@ -257,6 +278,11 @@ async function initSupabaseSession() {
         };
         applyUserProgress(email);
         tab = rec && rec.pos ? "home" : "onb";
+      }
+
+      // Bersihkan #access_token dari URL setelah sesi berhasil dibaca
+      if (window.location.hash && window.location.hash.includes("access_token")) {
+        window.history.replaceState(null, "", window.location.pathname);
       }
     }
 
