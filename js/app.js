@@ -227,8 +227,94 @@ function addXP(amount) {
 }
 
 /* =====================================================================
-4. MASKOT RUBI (COWOK / CEWEK / BERHIJAB) & LATAR PERKOTAAN
+4. MASKOT RUBI (COWOK / CEWEK / BERHIJAB) & BANNER IKN
    ===================================================================== */
+const IKN_BANNER_SRC = "banner-ikn.jpg"; // Ganti ke "assets/banner-ikn.jpg" jika disimpan di dalam folder assets
+
+function injectIknBannerStyles() {
+  if ($("sa-ikn-banner-css")) return;
+  const st = document.createElement("style");
+  st.id = "sa-ikn-banner-css";
+  st.textContent = `
+    .hero-banner {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #ffffff;
+      background: #0c4a6e;
+    }
+    .hero-banner img.hero-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      z-index: 1;
+      transition: transform 0.6s ease;
+    }
+    .hero-banner:hover img.hero-bg-img {
+      transform: scale(1.03);
+    }
+    body.rm .hero-banner:hover img.hero-bg-img {
+      transform: none;
+    }
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.58));
+      z-index: 2;
+      pointer-events: none;
+    }
+    .hero-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .hero-content {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      padding: 16px;
+    }
+    .hero-content h1 {
+      font-size: 2rem;
+      margin: 2px 0 4px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    .hero-content p.hero-sub {
+      font-size: 0.9rem;
+      color: #f8fafc;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    }
+    @media (max-width: 768px) {
+      .hero-banner.login-hero {
+        height: 295px !important;
+      }
+      .hero-content h1 {
+        font-size: 1.75rem;
+      }
+    }
+  `;
+  document.head.appendChild(st);
+}
+injectIknBannerStyles();
+
+function iknBannerBgHtml() {
+  return `
+    <div class="hero-fallback">${citySceneSvg()}</div>
+    <img class="hero-bg-img" src="${IKN_BANNER_SRC}" alt="Banner Ibu Kota Nusantara" onerror="this.style.display='none'">
+    <div class="hero-overlay"></div>
+  `;
+}
+
 function renderFoxSvg(skinIdx = 0, eq = [], mood = "idle", gender = null) {
   const p = SKINS[skinIdx] || SKINS[0];
   const gid = "fg" + (++avatarUid);
@@ -660,14 +746,17 @@ function renderLogin() {
 
   $("app").innerHTML = `
     <div class="auth-shell">
-      <div class="scene" style="height:295px">
-        ${citySceneSvg()}
-        <div style="position:absolute;left:0;right:0;top:14px;text-align:center">
-          <div style="font-size:11.5px;font-weight:900;color:#0f172a;letter-spacing:.14em;text-shadow:0 1px 4px rgba(255,255,255,.85)">LATIHAN CAT SKD &amp; SKB</div>
-          <h1 style="font-size:34px;color:#0f172a;margin-top:2px;text-shadow:0 2px 8px rgba(255,255,255,.9)">Siap ASN</h1>
+      <header class="hero-banner login-hero" style="height:310px">
+        ${iknBannerBgHtml()}
+        <div class="hero-content" style="height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px 14px 10px">
+          <div>
+            <div style="font-size:11.5px;font-weight:900;color:#fef08a;letter-spacing:.14em;text-shadow:0 1px 6px rgba(0,0,0,.6)">LATIHAN CAT SKD &amp; SKB</div>
+            <h1>Siap ASN</h1>
+            <p class="hero-sub">Ibu Kota Nusantara — Kota Dunia untuk Semua</p>
+          </div>
+          <div style="margin-top:auto">${avatarHtml(136, "happy", regSkin, [], regGender)}</div>
         </div>
-        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)">${avatarHtml(136, "happy", regSkin, [], regGender)}</div>
-      </div>
+      </header>
 
       <div class="card" style="margin-top:14px">
         <div class="auth-tabs">
@@ -1852,7 +1941,7 @@ function openLeagueProfile(i) {
 }
 
 /* =====================================================================
-12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN LATAR PERKOTAAN)
+12. PROFIL, LENCANA, LEMARI & TOKO (DENGAN BANNER IKN)
    ===================================================================== */
 const BADGES = [
   ["Pemula", "Selesaikan 1 latihan", () => S.gm, 1],
@@ -1881,15 +1970,15 @@ function renderProfile() {
 
   $("app").innerHTML = `
     ${S.cfg && S.cfg.announcement ? `<div class="ann-banner">📢 ${S.cfg.announcement}</div>` : ""}
-    <div class="scene" style="margin-bottom:12px;padding:12px 14px 16px">
-      ${citySceneSvg()}
-      <div style="position:relative;z-index:1">
+    <div class="hero-banner" style="margin-bottom:12px;display:block;padding:0">
+      ${iknBannerBgHtml()}
+      <div class="hero-content" style="padding:12px 14px 16px">
         <div class="row sb nw"><span></span><button class="btn s sm" onclick="go('set')">${ic("gear", 16)} Pengaturan</button></div>
         <div style="display:flex;justify-content:center;margin-top:4px">${avatarHtml(138, "happy")}</div>
-        <h1 style="text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45)">${u.name}</h1>
-        <p class="mu" style="text-align:center;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,.45)">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
+        <h1 style="text-align:center">${u.name}</h1>
+        <p class="hero-sub" style="text-align:center">${getTier()} · Level ${getLevel()}${u.pos ? " · " + u.pos : ""}</p>
         <div class="bar" style="margin:10px 0 2px;background:rgba(255,255,255,.32)"><i style="width:${(S.xp % 300) / 3}%;background:var(--go)"></i></div>
-        <p class="mu" style="text-align:center;color:#f8fafc">${S.xp % 300}/300 XP ke level berikutnya</p>
+        <p class="hero-sub" style="text-align:center;font-size:11.5px">${S.xp % 300}/300 XP ke level berikutnya</p>
       </div>
     </div>
 
